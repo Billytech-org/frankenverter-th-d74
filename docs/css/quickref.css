@@ -1,0 +1,25 @@
+/* SPDX-License-Identifier: LicenseRef-BICAT-Proprietary */
+@page { size: A4 portrait; margin: 8mm 8mm; }
+/* 6.4pt / 1.08 and tight headings: this sheet is specified as ONE printable side, and the CW
+   section grew on 2026-12-16. Leading and heading margins were taken before the type size,
+   because 6.4pt is already the floor for something read beside a radio. */
+html { font-family: "DejaVu Sans", sans-serif; font-size: 6.4pt; line-height: 1.08; }
+body { margin: 0; }
+h1 { font-size: 13pt; margin: 0 0 2mm 0; border-bottom: 1.2pt solid #000; padding-bottom: 1mm; }
+h2 { font-size: 9pt; margin: 2.2mm 0 0.8mm 0; background: #eee; padding: 0.7mm 1.5mm; }
+h1.title, p.subtitle, header { display: none; }
+p { margin: 0 0 1.2mm 0; }
+ol, ul { margin: 0 0 1.5mm 0; padding-left: 4.5mm; }
+li { margin: 0 0 0.6mm 0; }
+table { border-collapse: collapse; width: 100%; margin: 0 0 1.1mm 0; font-size: 6.0pt; }
+th, td { border: 0.4pt solid #999; padding: 0.35mm 1.1mm; text-align: left; vertical-align: top; }
+th { background: #ddd; font-weight: bold; }
+code { font-family: "DejaVu Sans Mono", monospace; font-size: 6.6pt; }
+strong { font-weight: bold; }
+
+/* One screenshot only, and small: this sheet is meant to print on one side. Same square-pixel rule as the
+   manual - 40 mm keeps 480 px an integer scale and the LCD grid readable. */
+img { display: block; width: 40mm; height: auto; image-rendering: pixelated; margin: 1mm auto 0.5mm auto;
+      border: 0.4pt solid #999; }
+figure { margin: 1.5mm 0; break-inside: avoid; }
+figcaption { font-size: 6pt; color: #333; text-align: center; margin: 0 6mm 1mm 6mm; }

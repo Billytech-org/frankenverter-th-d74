@@ -1,0 +1,514 @@
+<!DOCTYPE html>
+<!-- SPDX-License-Identifier: LicenseRef-BICAT-Proprietary -->
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="referrer" content="no-referrer">
+<title>Frank Mode install wizard for the Kenwood TH-D74</title>
+<!-- inline, so the page makes no request we did not list -->
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16'%3E%3Ctext y='13' font-size='13'%3EF%3C/text%3E%3C/svg%3E">
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+
+<header>
+  <h1>Frank Mode install wizard <span class="sub">Kenwood TH-D74</span></h1>
+  <p class="lede">
+    This page adds <strong>Frank Mode</strong> &mdash; DMR, P25, NXDN, YSF and M17 &mdash; to a TH-D74 firmware
+    updater that <strong>you supply</strong>. It gives you back a patched updater. You install it yourself,
+    on your own radio, at your own risk. The steps below take you from your call sign and ids, through a backup and
+    the install, to a radio set up for them and a sheet for your hotspot.
+  </p>
+  <p class="nope" id="no-upload">
+    <strong>Your firmware is never uploaded.</strong> Everything below happens inside this browser tab.
+    There is no upload endpoint, no server to send it to and no log for it to appear in. Open your
+    browser's network tab and watch: after this page and its patch payload have loaded, it makes no further
+    requests. We never receive your firmware because we have nowhere to put it.
+  </p>
+</header>
+
+<main>
+
+<nav id="steps" aria-label="Steps">
+  <ol>
+    <li><a href="#st-1">Your details</a> <span class="st" id="nav-1"></span></li>
+    <li><a href="#st-2">Back up</a> <span class="st" id="nav-2"></span></li>
+    <li><a href="#st-3">Patch and install</a> <span class="st" id="nav-3"></span></li>
+    <li><a href="#st-4">Full reset</a></li>
+    <li><a href="#st-5">Restore</a></li>
+    <li><a href="#st-6">Your settings into the radio</a> <span class="st" id="nav-6"></span></li>
+    <li><a href="#st-7">Hotspot sheet</a></li>
+    <li><a href="#s-radio">Check (read only)</a></li>
+  </ol>
+  <p class="note">Everything you type and every file you pick stays in this tab, in memory. Nothing is uploaded,
+  nothing is stored, and closing the tab forgets all of it.</p>
+</nav>
+
+<!-- ================================================================== STEP 1: your details -->
+<section id="st-1" class="step">
+  <h2><span class="n">1</span> Your details</h2>
+  <p>Your call sign and the ids each mode transmits. They are checked here, in the page; they go into the radio in
+  step 6 and onto the hotspot sheet in step 7.</p>
+  <p class="fill-row">
+    <button id="d-fill" type="button" class="b2">Fill from my radio</button>
+    <span id="d-fill-state" class="note">Reads the radio over USB (Chrome or Edge, radio on the main screen). Read only: it writes nothing.</span>
+  </p>
+  <div class="form">
+    <label for="d-call">Call sign <span class="hint">Menu 610 My Callsign</span></label>
+    <div><input id="d-call" autocomplete="off" spellcheck="false" maxlength="8" size="10">
+      <span class="hint">Frank rides the D-STAR transmitter: <strong>no call sign, no transmission</strong>, in every mode.</span></div>
+    <label for="d-memo">Memo <span class="hint">optional, the /xxxx after it</span></label>
+    <div><input id="d-memo" autocomplete="off" spellcheck="false" maxlength="4" size="6"></div>
+    <label for="d-entry">Menu 610 entry</label>
+    <div><select id="d-entry">
+      <option value="">automatic</option><option>1</option><option>2</option><option>3</option>
+      <option>4</option><option>5</option><option>6</option></select>
+      <span class="hint">automatic: the entry that already holds this call sign, else the one in use</span></div>
+    <label for="d-dmr">DMR id <span class="hint">Menu 650</span></label>
+    <div><input id="d-dmr" inputmode="numeric" autocomplete="off" maxlength="8" size="10">
+      <span class="hint">your RadioID number; also used for P25 unless you give a P25 id</span></div>
+    <label for="d-p25">P25 id <span class="hint">Menu 660, optional</span></label>
+    <div><input id="d-p25" inputmode="numeric" autocomplete="off" maxlength="8" size="10">
+      <span class="hint">leave empty to use the DMR id</span></div>
+    <label for="d-nxdn">NXDN id <span class="hint">Menu 670</span></label>
+    <div><input id="d-nxdn" inputmode="numeric" autocomplete="off" maxlength="5" size="10">
+      <span class="hint">NXDN ids are a <strong>separate</strong> range (1-65535), issued separately. Never your DMR id cut short.</span></div>
+    <label for="d-slot">DMR timeslot <span class="hint">Menu 653</span></label>
+    <div><select id="d-slot"><option value="2" selected>2</option><option value="1">1</option></select>
+      <span class="hint">a simplex hotspot uses timeslot 2</span></div>
+    <label for="d-cc">DMR colour code <span class="hint">Menu 652</span></label>
+    <div><input id="d-cc" inputmode="numeric" autocomplete="off" maxlength="2" size="4" value="1">
+      <span class="hint">0-15; the hotspot must use the same</span></div>
+  </div>
+
+  <h3>Favourites <span class="hint">F + [*MHz], up to 8 rows at the top of the destination list</span></h3>
+  <table class="favs"><thead><tr><th>#</th><th>Mode</th><th>Number or name</th><th>Label</th><th></th></tr></thead>
+    <tbody id="d-favs"></tbody></table>
+  <p><button id="d-fav-add" type="button" class="b2">Add a favourite</button>
+    <span class="hint">DMR talkgroup 1-16777215 &middot; P25 / NXDN talkgroup (reflector) 1-65535 &middot; YSF DG-ID 0-99 &middot;
+    WIRES-X room 0-99999 &middot; M17 1-8 of A-Z 0-9 - / . &middot; label up to 10 characters. No rows: the favourites
+    your radio has are left as they are.</span></p>
+
+  <h3>Check the ids against RadioID <span class="hint">optional</span></h3>
+  <p class="note">Pick your own copy of RadioID's user list (<code>user.csv</code>, or a hotspot's <code>DMRIds.dat</code>)
+  and, for NXDN, its NXDN list (<code>NXDN.csv</code>). Each id must belong to the call sign above. The files are read
+  in this tab and nowhere else. (Twice an id that belonged to someone else reached a radio by hand; this is the check
+  that catches it.)</p>
+  <p><input type="file" id="d-radioid" accept=".csv,.dat,.txt,text/csv,text/plain" multiple></p>
+  <ul id="d-idcheck" class="checks"></ul>
+
+  <ul id="d-errors" class="problems"></ul>
+  <p id="d-ok" class="okline" hidden></p>
+</section>
+
+<!-- ================================================================== STEP 2: back up -->
+<section id="st-2" class="step">
+  <h2><span class="n">2</span> Back up your radio</h2>
+  <p>The radio saves its whole settings store &mdash; memories, menus, Menu 610, Frank's settings if it has them
+  &mdash; to the microSD card as one <code>.d74</code> file. You need it after the full reset in step 4. <strong>The
+  Patch button in step 3 stays off until a backup has been checked here.</strong></p>
+  <ol class="keys">
+    <li>microSD card in the radio, radio on the main screen.</li>
+    <li>Press <kbd>MENU</kbd> <kbd>8</kbd> <kbd>0</kbd> <kbd>0</kbd> (SD Card, Export, Config Data). The radio shows
+      <em>Saving the Data &mdash; Saving&hellip;</em> straight away; it takes about 10 seconds.</li>
+    <li>At <em>Saving the Data is completed</em>, press <kbd>A/B</kbd> (OK).</li>
+    <li>Copy the new file off the card: <code>KENWOOD/TH-D74/SETTINGS/DATA/<var>mmddyyyy_hhmmss</var>.d74</code>
+      (the date and time of the save). Keep a copy somewhere safe.</li>
+    <li>Pick that file here:</li>
+  </ol>
+  <p><input type="file" id="b-file" accept=".d74,application/octet-stream"></p>
+  <p id="b-state" class="note">No backup picked. It is checked in this tab, kept in memory only, and never uploaded.</p>
+  <div id="b-error" class="rp-error" hidden><h3>Not a usable backup</h3><p id="b-err-msg"></p></div>
+  <div id="b-report" hidden>
+    <dl class="rp">
+      <dt>File</dt><dd id="b-name"></dd>
+      <dt>Saved by</dt><dd id="b-version"></dd>
+      <dt>Menu 610 My Callsign</dt><dd><span id="b-610"></span><ol id="b-610-list" class="mono"></ol></dd>
+      <dt>Frank settings</dt><dd id="b-frank"></dd>
+      <dt>Ids in the backup</dt><dd id="b-ids"></dd>
+      <dt>Favourites</dt><dd><span id="b-fav-note"></span><ol id="b-favs" class="mono"></ol></dd>
+    </dl>
+    <ul id="b-notes" class="checks"></ul>
+    <p><button id="b-use" type="button" class="b2">Fill step 1 from this backup</button>
+      <span class="hint">only the fields that are still empty</span></p>
+  </div>
+</section>
+
+<!-- ================================================================== STEP 3: patch and install -->
+<section id="st-3" class="step">
+  <h2><span class="n">3</span> Patch and install</h2>
+  <p>Kenwood's own updater, patched in this tab, run by you on Windows. Four waivers, your file, the download.</p>
+</section>
+
+<!-- ------------------------------------------------------------------ 1. what you need -->
+<section id="s-need">
+  <h2><span class="n">3a</span> What you need</h2>
+  <ul>
+    <li>A <strong>Kenwood TH-D74 firmware updater</strong> that you downloaded from Kenwood yourself:
+      the <code>TH-D74_V111_e.exe</code> inside their firmware download. Not the <code>.zip</code>, not an
+      installer, not a file this page produced earlier.</li>
+    <li>A Windows PC to run the patched updater on, and a USB cable &mdash; exactly as you would run Kenwood's
+      own.</li>
+    <li>An amateur licence that covers the modes and frequencies you intend to transmit on.</li>
+  </ul>
+  <p class="note">
+    This patch is built for <strong><span id="pv-firmware">&hellip;</span></strong> and nothing else. A
+    different version is <em>refused</em>, not guessed at.
+  </p>
+</section>
+
+<!-- ------------------------------------------------------------------ 2. the four waivers -->
+<section id="s-waivers">
+  <h2><span class="n">3b</span> Four things to accept</h2>
+  <p class="note">
+    Four separate things, so four separate boxes. There is no &ldquo;accept all&rdquo;, nothing is ticked for
+    you, and the text is here in front of you rather than behind a link. Read each one; the control at the
+    bottom of the page does nothing until all four are ticked.
+  </p>
+
+  <div class="waiver" id="w1-box">
+    <label><input type="checkbox" id="w1" class="waiver-box"> <span class="wt">1 &mdash; Licence and operating responsibility</span></label>
+    <div class="wbody">
+      <p>Frank Mode <strong>transmits</strong>. You need an amateur licence valid for the modes and frequencies
+      you use. You are the control operator and you alone are responsible for every emission your radio makes.</p>
+      <p>This firmware does not and cannot check your licence, your band plan or your local regulations.
+      MCW is not permitted in 144.0&ndash;144.1&nbsp;MHz. Digital voice has its own allocations. Some of these
+      modes are not legal in some countries at all. Put your own call sign and your own IDs into the radio
+      before you key it &mdash; a borrowed or mistyped ID transmits as somebody else.</p>
+      <p class="accept">I hold a licence that covers what I intend to transmit, and I accept that every
+      emission from this radio is my responsibility.</p>
+    </div>
+  </div>
+
+  <div class="waiver" id="w2-box">
+    <label><input type="checkbox" id="w2" class="waiver-box"> <span class="wt">2 &mdash; Damage, warranty and recovery</span></label>
+    <div class="wbody">
+      <p>This modifies your radio's firmware. It <strong>voids your warranty</strong>. It is not endorsed by,
+      affiliated with or supported by JVCKENWOOD. It may render the radio unusable. There is no warranty of
+      any kind, express or implied, and no claim that it is fit for any purpose.</p>
+      <p>Stated accurately, because overstating the risk is its own kind of dishonesty: the updater never
+      writes below flash <code>0x200000</code>; the boot program and FldmLoader live below that and are not
+      touched; and programming mode (<strong>hold PTT + 1 while powering on</strong>) stays available. So a
+      bad main firmware is <em>normally</em> recoverable by re-flashing Kenwood's own stock updater.
+      &ldquo;Normally&rdquo; is not &ldquo;always&rdquo;. Not every failure has been tested. Recovery is
+      entirely your responsibility, and <strong>keep Kenwood's stock updater</strong>.</p>
+      <p class="accept">I accept that I may damage or disable my radio, that my warranty ends here, and that
+      getting it working again is my problem.</p>
+    </div>
+  </div>
+
+  <div class="waiver" id="w3-box">
+    <label><input type="checkbox" id="w3" class="waiver-box"> <span class="wt">3 &mdash; Copyright and patents</span></label>
+    <div class="wbody">
+      <p>You supply your own firmware, and you confirm you obtained it lawfully from Kenwood. The firmware
+      this page patches is the copy already on your machine &mdash; we never hold one. The payload we send you
+      is our own compiled code: <code>patch.bin</code> and <code>fv_hook.out</code>, whose hashes are at the
+      bottom of this page. To be exact rather than merely reassuring, the manifest beside them also quotes
+      <strong>262 bytes of your firmware's own instructions</strong>, spread over 78 patch sites, which the
+      patch must find in place before it will change anything &mdash; that is how it knows it is patching the
+      firmware it was built for, and it is the only Kenwood-derived material anywhere in the download.</p>
+      <p>Separately, and this is not the same question: <strong>the DSP module in this payload contains an
+      AMBE+2 voice coder</strong> (DMR, YSF and NXDN voice), our own clean-room implementation of
+      <strong>US&nbsp;8,359,197</strong> (Digital Voice Systems, Inc.), <strong>in force until 2028-05-20</strong>.
+      A clean-room implementation avoids the copyright question and <strong>not</strong> the patent question
+      &mdash; a patent covers the method, no matter who writes the code. <strong>No patent licence comes with
+      it</strong>: none is granted and we hold none to grant. Whether you may make or use it in your
+      jurisdiction is yours to assess; we do not advise you on it. If you would rather not, build from source
+      with <code>FV_NO_AMBE2=1</code> instead of using this page.</p>
+      <p class="accept">I obtained my firmware lawfully, and I accept that the patent question raised by the
+      AMBE+2 coder in this payload, and by the modes I choose to use, is mine to assess and mine to answer for.</p>
+    </div>
+  </div>
+
+  <div class="waiver" id="w4-box">
+    <label><input type="checkbox" id="w4" class="waiver-box"> <span class="wt">4 &mdash; Your install is your responsibility</span></label>
+    <div class="wbody">
+      <p>You install Frank Mode <strong>at your own risk</strong>. You alone are responsible for your radio, the
+      firmware you put on it, how you install it, and getting it back if something goes wrong. You alone are
+      responsible for everything you transmit with it.</p>
+      <p>The author offers this page and the patch free of charge and owes you <strong>no support</strong>: no
+      help with your install, no fix, no recovery, no replacement, and no answer by any date. If anyone helps
+      you, they do so as a favour, and you remain responsible.</p>
+      <p>Frank Mode comes under the <a href="LICENSE.txt" target="_blank" rel="noopener">FrankenVerter
+      Personal-Use Licence 1.0</a>. Read it before you tick this box. It covers personal, non-commercial use on
+      radios you own, and it forbids passing on the patched updater this page gives you.</p>
+      <p class="accept">I install Frank Mode at my own risk. I take full responsibility for my radio, my firmware,
+      my install and its recovery, and for what I transmit. Nobody owes me support. I have read and accept the
+      licence.</p>
+    </div>
+  </div>
+</section>
+
+<!-- ------------------------------------------------------------------ 3. your firmware -->
+<section id="s-file">
+  <h2><span class="n">3c</span> Your firmware</h2>
+  <p>
+    <input type="file" id="file" accept=".exe,application/octet-stream" disabled>
+  </p>
+  <p class="note" id="file-note">Choose your <code>TH-D74_V111_e.exe</code>. It is read in this tab and
+  goes nowhere else.</p>
+  <label class="opt"><input type="checkbox" id="rxonly"> Receive only &mdash; leave the transmit patch points
+  stock, so the radio decodes the digital modes but still transmits stock D-STAR</label>
+</section>
+
+<!-- ------------------------------------------------------------------ 4. patch -->
+<section id="s-run">
+  <h2><span class="n">3d</span> Patch</h2>
+  <p id="gate" class="gate">Waiting for: <span id="gate-list"></span></p>
+  <p>
+    <button id="go" disabled>Patch my updater</button>
+    <span id="elapsed"></span>
+  </p>
+  <div id="progress" hidden>
+    <div class="bar"><div class="bar-in" id="bar-in"></div></div>
+    <p id="stage"></p>
+  </div>
+  <div id="error" hidden>
+    <h3 id="err-title">Refused</h3>
+    <p id="err-msg"></p>
+    <p id="err-hint" class="note"></p>
+    <p class="note">Nothing was written and there is no download. This is the tools refusing to guess;
+    a guess is how a radio gets bricked.</p>
+  </div>
+  <div id="done" hidden>
+    <h3>Done</h3>
+    <p id="done-msg"></p>
+    <p>
+      <a id="dl-exe" class="dl" download>Download the patched updater</a>
+      <a id="dl-log" class="dl dl2" download>Download the build record</a>
+    </p>
+    <p class="note">The build record carries the four waivers you accepted, the time you accepted them, the
+    sha256 of what went in and what came out, and every line the tools printed. Keep it with the file.</p>
+  </div>
+  <details id="log-box">
+    <summary>Tool output</summary>
+    <pre id="log"></pre>
+  </details>
+</section>
+
+<!-- ------------------------------------------------------------------ 5. then what -->
+<section id="s-after">
+  <h2><span class="n">3e</span> Install it</h2>
+  <ol>
+    <li>Run the patched <code>.exe</code> on Windows and follow its own instructions, exactly as you would run
+    Kenwood's. This page never flashes your radio &mdash; driving the write protocol ourselves would move the brick
+    risk from your tool to ours.</li>
+    <li>Then steps 4 to 6: a full reset, your backup back, and your call sign and ids. Do not transmit before
+    step 6: a full reset blanks <strong>Menu 610 <code>My Callsign</code></strong>, and Frank rides the stock D-STAR
+    transmitter, which silently refuses to key without one, in every mode.</li>
+  </ol>
+</section>
+
+<!-- ================================================================== STEP 4: full reset -->
+<section id="st-4" class="step">
+  <h2><span class="n">4</span> Full reset</h2>
+  <p>After a firmware update the radio's settings should be reset once, and then put back from your backup
+  (step 5).</p>
+  <ol class="keys">
+    <li>Radio on the main screen. Press <kbd>MENU</kbd> <kbd>9</kbd> <kbd>9</kbd> <kbd>9</kbd>. The <em>Reset</em>
+      list opens with the cursor on <em>VFO Reset</em>.</li>
+    <li>Press <kbd>&darr;</kbd> <strong>twice</strong>: VFO Reset, Partial Reset, <strong>Full Reset</strong>. (One press
+      selects Partial Reset, which is not this.)</li>
+    <li>Press <kbd>ENT</kbd>. The radio asks <em>Are you sure?</em></li>
+    <li>Press <kbd>A/B</kbd> briefly (its label is <em>OK</em>; <kbd>ENT</kbd> does nothing here). The radio resets and
+      restarts by itself.</li>
+  </ol>
+  <div class="two">
+    <div><h3>What it clears</h3>
+      <p>Your settings and memories, and <strong>all six Menu 610 call signs</strong>. Until step 6 the radio has no
+      call sign, and it will not transmit in any mode.</p></div>
+    <div><h3>What survives</h3>
+      <p><strong>Frank's own settings</strong> (store <code>0x0F00</code>&ndash;<code>0x0FFF</code>: the favourites,
+      the Frank menus 650&ndash;691 and the DMR id) are kept byte for byte. So a radio can look set up while it has no
+      call sign; step 6 is what puts it back.</p></div>
+  </div>
+  <p class="note">Found in the emulator (V1.11 with this patch): the key sequence, and a full reset clearing Menu 610
+  while leaving <code>0x0F00</code>&ndash;<code>0x0FFF</code> untouched.</p>
+</section>
+
+<!-- ================================================================== STEP 5: restore -->
+<section id="st-5" class="step">
+  <h2><span class="n">5</span> Restore your backup</h2>
+  <ol class="keys">
+    <li>The card from step 2 in the radio. Press <kbd>MENU</kbd> <kbd>8</kbd> <kbd>1</kbd> <kbd>0</kbd> (SD Card,
+      Import, Config Data). <em>Configuration Data</em> lists the files in
+      <code>SETTINGS/DATA</code>.</li>
+    <li>Move to your backup with <kbd>&uarr;</kbd> / <kbd>&darr;</kbd> and press <kbd>ENT</kbd>. <em>Loading&hellip;</em>
+      takes up to a minute or two.</li>
+    <li>At <em>Loading the data is completed. It will restart now</em>, press <kbd>A/B</kbd> (OK). The radio
+      restarts with your memories and settings.</li>
+  </ol>
+  <p>If you use the file route in step 6, you will do this once more with the file step 6 makes &mdash; or do it
+  only then, with that file instead of the backup: it <em>is</em> your backup, plus your new settings.</p>
+</section>
+
+<!-- ================================================================== STEP 6: settings into the radio -->
+<section id="st-6" class="step">
+  <h2><span class="n">6</span> Your settings into the radio</h2>
+  <p>Your call sign into Menu 610, your ids, timeslot and colour code into the Frank menus, Frank receive and
+  transmit on, and your favourites.</p>
+  <div class="two">
+    <div class="route">
+      <h3>Over USB <span class="hint">Chrome or Edge</span></h3>
+      <p>The page first <strong>reads</strong> the radio and shows every setting that would change, old &rarr; new.
+      Nothing is written until you confirm. Then it writes one byte at a time, each only if the radio still holds
+      what it read (compare-and-swap), reads every byte back, and stops at the first one that does not match.</p>
+      <p>Before you start: the Menu 800 backup from step 2 is on the card, the radio is on its <strong>main
+      screen</strong>, and nothing else has its USB port open. Do not transmit or open a menu while it writes.</p>
+      <p><button id="u-write" type="button" disabled>Write over USB</button></p>
+      <p id="u-gate" class="gate"></p>
+    </div>
+    <div class="route">
+      <h3>With a settings file <span class="hint">every browser</span></h3>
+      <p>The page writes your details into a <strong>copy</strong> of your step-2 backup, reads the copy back to
+      check every value, and gives it to you. Copy it to <code>KENWOOD/TH-D74/SETTINGS/DATA/</code> on the card and
+      load it with Menu 810, exactly as in step 5.</p>
+      <p><button id="f-make" type="button" disabled>Make my settings file</button></p>
+      <p id="f-gate" class="gate"></p>
+    </div>
+  </div>
+  <p id="u-state" class="note"></p>
+  <div id="u-plan" class="warnbox" hidden>
+    <h3>What will change in your radio</h3>
+    <p id="u-plan-sum"></p>
+    <table class="sheet-t" id="u-changes">
+      <thead><tr><th>Setting</th><th>Now in the radio</th><th></th><th>After the write</th></tr></thead>
+      <tbody id="u-rows"></tbody>
+    </table>
+    <ul id="u-notes" class="checks"></ul>
+    <p><label><input type="checkbox" id="u-ok"> I have a Menu 800 backup from step 2, the radio is on its main
+    screen, and I will not transmit or touch it until the page says it is done.</label></p>
+    <p><button id="u-confirm" type="button" disabled>Write these changes</button>
+    <button id="u-cancel" type="button" class="b2">Cancel</button></p>
+  </div>
+  <div id="u-error" class="rp-error" hidden>
+    <h3 id="u-err-title"></h3>
+    <p id="u-err-msg"></p>
+    <ul id="u-err-state" class="checks"></ul>
+    <p id="u-err-recover"></p>
+  </div>
+  <div id="u-done" class="okbox" hidden>
+    <h3>Written</h3>
+    <p id="u-done-msg"></p>
+    <ul id="u-done-state" class="checks"></ul>
+    <p>Now <strong>step 8</strong>: read the radio and check every value against step 1.</p>
+    <details><summary>Bytes written</summary><pre id="u-log" class="mono small"></pre></details>
+  </div>
+  <div id="f-error" class="rp-error" hidden><h3>No settings file</h3><p id="f-err-msg"></p></div>
+  <div id="f-done" class="okbox" hidden>
+    <h3>Your settings file</h3>
+    <p><a id="f-dl" class="dl" download>Download <span id="f-dl-name"></span></a></p>
+    <p id="f-summary"></p>
+    <dl class="rp" id="f-back"></dl>
+    <ul id="f-notes" class="checks"></ul>
+    <p class="note">The file is your backup with only these fields changed (every changed byte's offset is under
+    <em>Bytes changed</em>). Your step-2 backup is unchanged; keep it.</p>
+    <details><summary>Bytes changed</summary><pre id="f-offsets" class="mono small"></pre></details>
+  </div>
+</section>
+
+<!-- ================================================================== STEP 7: hotspot sheet -->
+<section id="st-7" class="step">
+  <h2><span class="n">7</span> Hotspot sheet</h2>
+  <p>What a Pi-Star or WPSD hotspot needs for these ids. Print it, or keep the tab open while you set the hotspot
+  up.</p>
+  <p><button id="h-print" type="button" class="b2">Print this sheet</button></p>
+  <div id="h-sheet" class="sheet">
+    <h3>Hotspot settings for <span id="h-call"></span></h3>
+    <table class="sheet-t">
+      <thead><tr><th></th><th>Pi-Star / WPSD page</th><th>Value</th><th>MMDVMHost.ini / gateway</th></tr></thead>
+      <tbody id="h-rows"></tbody>
+    </table>
+    <div class="warnbox" id="h-offsets">
+      <h4>RX / TX offsets are for <em>your</em> radio, not these ids</h4>
+      <p>Start with <code>RXOffset=0</code> and <code>TXOffset=0</code>, then adjust while you watch the hotspot's
+      BER. Every radio's reference oscillator (TCXO) is a little off, and Frank's digital modes are less forgiving of
+      it than FM: a radio whose TCXO runs low may need a large offset. The author's radio transmits about 1.3 kHz low
+      (3 ppm) and needs <code>RXOffset=-1050</code>. Do not copy someone else's numbers.</p>
+    </div>
+    <p class="note" id="h-foot"></p>
+  </div>
+</section>
+
+<!-- ================================================================== STEP 8: check (read only) -->
+<section id="s-radio">
+  <h2><span class="n">8</span> Check: your radio now <span class="sub">read only</span></h2>
+  <p>
+    Connect the radio by USB, switch it on, leave it on the main screen, and click <strong>Connect</strong>.
+    The page reads the radio's model, whether Frank is installed, and the settings below, and shows them.
+    <strong>It writes nothing</strong>: the page will only send read commands, and refuses anything else before
+    it reaches the cable. Needs Chrome or Edge on a computer (WebSerial). Close MCP-D74 or anything else that
+    holds the radio's port first. When step 1 is filled in, every value is checked against it: pass or fail.
+  </p>
+  <p>
+    <button id="rp-connect">Connect and read</button>
+    <span id="rp-state" class="note"></span>
+  </p>
+  <div id="rp-error" class="rp-error" hidden>
+    <h3 id="rp-err-title"></h3>
+    <p id="rp-err-msg"></p>
+  </div>
+  <div id="rp-values" hidden>
+    <p id="rp-check-sum" class="note"></p>
+    <table class="sheet-t" id="rp-check" hidden>
+      <thead><tr><th></th><th>Setting</th><th>Step 1</th><th>The radio</th></tr></thead>
+      <tbody id="rp-check-rows"></tbody>
+    </table>
+    <dl class="rp">
+      <dt>Model</dt><dd id="rp-model"></dd>
+      <dt>Frank</dt><dd id="rp-frank"></dd>
+      <dt>Menu 610 My Callsign</dt><dd id="rp-610"></dd>
+      <dt>DMR id (Menu 650)</dt><dd id="rp-dmr"></dd>
+      <dt>P25 id (Menu 660)</dt><dd id="rp-p25"></dd>
+      <dt>NXDN id (Menu 670)</dt><dd id="rp-nxdn"></dd>
+      <dt>DMR timeslot (Menu 653)</dt><dd id="rp-slot"></dd>
+      <dt>Frank receive</dt><dd id="rp-rx"></dd>
+      <dt>Frank transmit (Menu 654)</dt><dd id="rp-tx"></dd>
+      <dt>Frank settings block</dt><dd id="rp-blocks"></dd>
+      <dt>Favourites (F + [*MHz])</dt><dd><span id="rp-fav-note"></span><ol id="rp-favs"></ol></dd>
+      <dt>Commands sent</dt><dd id="rp-sent" class="hash"></dd>
+    </dl>
+  </div>
+</section>
+
+<section id="s-what">
+  <h2>What this page is made of</h2>
+  <p class="note">
+    The patch runs <a href="payload/tools/fvupdater.py">fvupdater.py</a>,
+    <a href="payload/tools/fvseg.py">fvseg.py</a> and <a href="payload/tools/armpatch.py">armpatch.py</a>
+    &mdash; the same scripts, unchanged, that built the image on the author's own radio &mdash; on
+    <a href="https://pyodide.org/">Pyodide</a>, CPython compiled to WebAssembly. Nothing was rewritten in
+    JavaScript for the browser, because a rewrite would need its own correctness argument and the guards in
+    those scripts are the whole point: they refuse a firmware they do not recognise, they keep every write at
+    or above flash <code>0x200000</code>, and they decode the finished file again and check every segment
+    before handing it over.
+  </p>
+  <dl id="prov">
+    <dt>Python</dt><dd id="pv-python">&hellip;</dd>
+    <dt>patch target</dt><dd id="pv-target">&hellip;</dd>
+    <dt>ARM payload <code>patch.bin</code></dt><dd id="pv-patchbin" class="hash">&hellip;</dd>
+    <dt>DSP module <code>fv_hook.out</code></dt><dd id="pv-hook" class="hash">&hellip;</dd>
+    <dt>built from</dt><dd id="pv-commit" class="hash">&hellip;</dd>
+    <dt>AMBE+2 coder</dt><dd id="pv-ambe2">&hellip;</dd>
+    <dt>call-sign table</dt><dd id="pv-cs">&hellip;</dd>
+  </dl>
+  <p class="note">The payload carries <strong>no call-sign database</strong>: caller ID shows the caller's DMR id
+  number. Call signs need your own RadioID download and a build from source (see the README).</p>
+  <p class="note">Those two hashes are the entire payload, and both are our own compiled code. Check them
+  against the published values before you trust this page.</p>
+</section>
+
+</main>
+
+<footer>
+  <p>Not affiliated with, endorsed by or supported by JVCKENWOOD. &ldquo;Kenwood&rdquo; and
+  &ldquo;TH-D74&rdquo; are their marks, not ours. No warranty of any kind. This page is not legal advice.
+  <a href="LICENSE.txt" target="_blank" rel="noopener">Licence</a>.</p>
+</footer>
+
+<script type="module" src="app.js"></script>
+<script type="module" src="radio.js"></script>
+<script type="module" src="wizard.js"></script>
+</body>
+</html>

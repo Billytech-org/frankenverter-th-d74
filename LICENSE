@@ -1,0 +1,69 @@
+FrankenVerter Personal-Use Licence, version 1.0  (SPDX: LicenseRef-BICAT-Proprietary)
+
+Copyright (c) 2026 Billy G. Alexander. All rights not expressly granted below are reserved.
+
+1. What this licence covers
+   "The Software" means the files in this repository that carry the identifier LicenseRef-BICAT-Proprietary.
+   Files under other licences (third_party/, files marked GPL-2.0-or-later, and anything listed in
+   third_party/README.md) are governed only by their own licences; nothing here restricts them.
+   "You" means the person or organisation exercising rights under this licence.
+
+2. What you may do
+   (a) Obtain, read and study the Software.
+   (b) Build the Software, and install and run the result on amateur-radio transceivers that you own,
+       for your own non-commercial use.
+   (c) Modify the Software for the purpose in (b).
+   (d) Send your modifications to the copyright holder ("contributions"). By sending a contribution you
+       grant the copyright holder a perpetual, worldwide, royalty-free licence to use, modify and
+       distribute it as part of the Software under any terms.
+   (e) Share copies of the unmodified Software in source form, free of charge, with this licence and all
+       copyright and licence notices intact.
+
+3. What you may not do without the copyright holder's prior written permission
+   (a) Distribute builds of the Software: firmware images, patched updaters, binaries, or any file that
+       contains the Software in compiled form. (Distributing a patched updater would also distribute
+       JVCKENWOOD's firmware, which this licence cannot permit in any case.)
+   (b) Distribute modified versions of the Software, other than as contributions under 2(d).
+   (c) Use the Software commercially: sell it or anything built from it, bundle it with radios or other
+       products, offer it as part of a paid service or installation, or use it in the course of a
+       business. Commercial licences are available by separate written agreement with the copyright holder.
+
+4. Operating on the air - a condition of this licence
+   The Software changes what a radio transmits. You may transmit with it only if you hold a valid licence
+   to operate on the frequencies and in the modes you use, under your own call sign and your own
+   registered identifiers (for example DMR, P25 and NXDN IDs), in compliance with the regulations where
+   you operate. Transmitting under another person's call sign or identifiers, or in breach of the
+   regulations, ends your rights under this licence. You alone are responsible for what you transmit.
+
+5. Third-party data
+   The Software does not include any call-sign database or third-party directory data. Features that use
+   such data require you to supply it yourself, under that data provider's terms.
+
+6. Patents
+   No patent licence is granted, and the copyright holder holds none to grant. The Software contains
+   implementations of voice codecs that may be subject to third-party patents in some jurisdictions.
+   In particular, franken/vox_ambe2.h, vox_ambe2_enc.h and vox_ambe2_tab.h implement the AMBE+2 half-rate
+   vocoder described in US 8,359,197 (Digital Voice Systems, Inc.), in force until 2028-05-20. Whether you
+   may make or use such an implementation where you are is your own responsibility. Building with
+   FV_NO_AMBE2=1 leaves the AMBE+2 implementation out.
+
+7. Trademarks
+   Kenwood and TH-D74 are trademarks of JVCKENWOOD Corporation. This project is not affiliated with,
+   endorsed by or supported by JVCKENWOOD. Other names are the property of their owners. This licence
+   grants no right to use any trademark, including the project's own name, except to describe the Software.
+
+8. No warranty
+   THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR IMPLIED, INCLUDING FITNESS FOR
+   A PARTICULAR PURPOSE AND NON-INFRINGEMENT. Modifying a transceiver's firmware can make it inoperable
+   ("bricked"), void the manufacturer's warranty, and cause transmissions that do not comply with
+   regulations. You accept all of these risks.
+
+9. Limitation of liability
+   TO THE EXTENT PERMITTED BY LAW, THE COPYRIGHT HOLDER IS NOT LIABLE FOR ANY CLAIM, DAMAGE OR OTHER
+   LIABILITY, WHETHER IN CONTRACT, TORT OR OTHERWISE, ARISING FROM OR IN CONNECTION WITH THE SOFTWARE OR
+   ITS USE, INCLUDING DAMAGE TO EQUIPMENT, LOSS OF DATA, REGULATORY PENALTIES OR INTERFERENCE.
+
+10. Termination
+    Your rights end automatically if you break any term of this licence. Sections 2(d) and 6-9 survive.
+
+Contact for permissions and commercial licences: via https://billytech.org/contact/

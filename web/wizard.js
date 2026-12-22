@@ -1,0 +1,586 @@
+// wizard.js - the install wizard's own steps (docs/WIZARD.md, W3, W4): 1 your details, 2 the backup (and the Patch
+// button's backup gate), 4 and 5 are instructions, 6 the write over USB and the settings file, 7 the hotspot sheet.
+//
+// The radio is reached only through radio.js: "Fill from my radio" and step 6's plan are its read-only path (W2);
+// step 6's write is radio.js writePlan, the one session with a write gate, and only after the user has seen every
+// change old -> new and confirmed it. Step 8 compares the radio with step 1 (radio.js setCheckForm).
+// The backup is checked, and the settings file made, by tools/fvd74.py under Pyodide (radio.js backupFile); the
+// checks in this file are for the user's convenience while typing, and the Python checks every value again.
+// Everything the user types or picks stays in this tab's memory: no storage, no upload, no request.
+//
+// SPDX-License-Identifier: LicenseRef-BICAT-Proprietary  (c) 2026 Billy G. Alexander
+import { readRadio, backupFile, hasSerial, planWrite, writePlan, radioBusy, setCheckForm } from "./radio.js";
+
+const $ = (id) => document.getElementById(id);
+
+const W = {
+  backup: null,      // { name, size, bytes: Uint8Array, info } after step 2's check passed
+  form: null,        // step 1's values when they are all valid, in the shape tools/fvd74.py values() takes
+  registry: null,    // Map id -> call sign, from the RadioID files the user picked (optional)
+  registryNames: [],
+  fileUrl: null,
+  plan: null,        // step 6 over USB: the plan read from the radio for exactly W.form, until it is written or dropped
+  planKey: "",
+};
+
+// ------------------------------------------------------------------------------------ step 1: the rules
+// The same limits as the tools: fvmenu.mycall_entry (Menu 610's editor), frankcfg (ids), fvfav.Fav (favourites).
+const CALL_KEYS = /^[A-Z0-9/\- ]{1,8}$/;                    // the call-sign editor's keys (fvmenu.CALL_OK)
+const CALL_SHAPE = /^[A-Z0-9]{1,4}[0-9][A-Z0-9]{0,3}[A-Z]$/;   // a prefix with a digit, then a suffix ending in a letter
+const MEMO_OK = /^[ -~]{0,4}$/;
+const M17_OK = /^[A-Z0-9/.\- ]{1,8}$/;
+const ID_MAX = 0xffffff, NXDN_MAX = 0xffff;
+const FAV = {                                               // fvfav.MODES / MAXV
+  DMR: { lo: 1, hi: 0xffffff, what: "talkgroup" },
+  P25: { lo: 1, hi: 0xffff, what: "talkgroup (reflector)" },
+  NXDN: { lo: 1, hi: 0xffff, what: "talkgroup (reflector)" },
+  YSF: { lo: 0, hi: 99, what: "DG-ID" },
+  WX: { lo: 0, hi: 99999, what: "WIRES-X room" },
+  M17: { what: "destination" },
+};
+const FAV_MAX = 8, LABEL_MAX = 10;
+
+const digits = (s) => (/^[0-9]+$/.test(s) ? Number(s) : NaN);
+
+function favRows() {
+  return [...$("d-favs").querySelectorAll("tr")].map((tr) => ({
+    tr,
+    mode: tr.querySelector("select").value,
+    value: tr.querySelector("input.fv").value.trim().toUpperCase(),
+    label: tr.querySelector("input.fl").value,
+  }));
+}
+
+// Read the form; returns { raw, errors: [{ id, text }], warnings: [text] }.
+function collect() {
+  const errors = [], warnings = [];
+  const val = (id) => $(id).value.trim();
+  const call = val("d-call").toUpperCase();
+  const memo = $("d-memo").value.replace(/ +$/, "");
+  if (!call) errors.push({ id: "d-call", text: "Call sign: needed. Without one the radio will not transmit at all." });
+  else if (!CALL_KEYS.test(call)) errors.push({ id: "d-call", text: "Call sign: only A-Z, 0-9, / and -, at most 8 (what Menu 610's editor takes)." });
+  else if (!CALL_SHAPE.test(call)) errors.push({ id: "d-call", text: `Call sign: "${call}" does not look like a call sign (letters and digits, a digit, ending in a letter: N0CALL).` });
+  if (!MEMO_OK.test(memo)) errors.push({ id: "d-memo", text: "Memo: at most 4 printable characters." });
+
+  const dmrS = val("d-dmr"), p25S = val("d-p25"), nxS = val("d-nxdn"), ccS = val("d-cc");
+  const dmr = digits(dmrS), p25 = digits(p25S), nx = digits(nxS), cc = digits(ccS);
+  if (!dmrS) errors.push({ id: "d-dmr", text: "DMR id: needed (your RadioID number)." });
+  else if (!(dmr >= 1 && dmr <= ID_MAX)) errors.push({ id: "d-dmr", text: "DMR id: a number from 1 to 16777215." });
+  else if (dmrS.length !== 7) warnings.push("DMR id: RadioID's DMR ids have 7 digits; check it.");
+  if (p25S && !(p25 >= 1 && p25 <= ID_MAX)) errors.push({ id: "d-p25", text: "P25 id: a number from 1 to 16777215, or empty to use the DMR id." });
+  if (nxS && !(nx >= 1 && nx <= NXDN_MAX)) errors.push({ id: "d-nxdn", text: "NXDN id: a number from 1 to 65535 (NXDN ids are 16 bits)." });
+  else if (nxS && dmr >= 1 && nx === (dmr & 0xffff)) {
+    errors.push({ id: "d-nxdn", text: `NXDN id: ${nx} is your DMR id cut to 16 bits. That is not an NXDN id; it is whoever ` +
+      "else holds that number. NXDN ids are issued from their own range." });
+  }
+  if (!nxS) warnings.push("NXDN id: none given, so the radio keeps the one it has. A radio with none sends your DMR id's " +
+    "low 16 bits, which belong to someone else: do not transmit NXDN until you have your own.");
+  if (!(cc >= 0 && cc <= 15) || !ccS) errors.push({ id: "d-cc", text: "Colour code: 0 to 15 (1 is the usual)." });
+
+  const favs = [];
+  const seen = new Map();
+  favRows().forEach((f, i) => {
+    const n = i + 1, r = FAV[f.mode];
+    let bad = null;
+    if (f.mode === "M17") {
+      if (!M17_OK.test(f.value) || !f.value.trim()) bad = "1-8 characters of A-Z 0-9 - / .";
+    } else {
+      const v = digits(f.value);
+      if (!(v >= r.lo && v <= r.hi)) bad = `a ${r.what} from ${r.lo} to ${r.hi}`;
+    }
+    if (bad) errors.push({ id: f.tr.querySelector("input.fv"), text: `Favourite ${n} (${f.mode}): ${bad}.` });
+    if (f.label.length > LABEL_MAX || /[^ -~]/.test(f.label)) {
+      errors.push({ id: f.tr.querySelector("input.fl"), text: `Favourite ${n}: a label is at most ${LABEL_MAX} plain characters.` });
+    }
+    const key = f.mode + " " + (f.mode === "M17" ? f.value : String(digits(f.value))) + " " + f.label;
+    if (!bad && seen.has(key)) errors.push({ id: f.tr.querySelector("input.fv"), text: `Favourite ${n} repeats favourite ${seen.get(key)}.` });
+    seen.set(key, n);
+    favs.push({ mode: f.mode, value: f.value, label: f.label });
+  });
+
+  const raw = {
+    call, memo,
+    entry: $("d-entry").value || null, dmr_id: dmrS, p25_id: p25S || null, nxdn_id: nxS || null,
+    slot: Number($("d-slot").value), cc: ccS, favourites: favs.length ? favs : null,
+  };
+  if (Number($("d-slot").value) === 1) warnings.push("Timeslot 1 needs a duplex hotspot or a repeater; a simplex hotspot uses timeslot 2.");
+  return { raw, errors, warnings, dmr, p25: p25S ? p25 : null, nx: nxS ? nx : null, call };
+}
+
+// The RadioID check (tools/idcheck.py's rule): every id must be in the registry and belong to this call sign.
+function idcheck(c) {
+  const out = [];
+  if (!W.registry) return out;
+  const look = [["DMR", c.dmr], ["P25", c.p25], ["NXDN", c.nx]];
+  for (const [kind, id] of look) {
+    if (!(id >= 1)) continue;
+    const who = W.registry.get(id);
+    if (who === undefined) {
+      out.push({ cls: "warn", text: `${kind} ${id}: not in ${W.registryNames.join(", ")} - unissued, or the file is old.` });
+    } else if (who !== c.call) {
+      out.push({ cls: "bad", text: `${kind} ${id} belongs to ${who}, not ${c.call || "the call sign above"}.` });
+    } else {
+      out.push({ cls: "ok", text: `${kind} ${id} belongs to ${who}.` });
+    }
+  }
+  return out;
+}
+
+function parseRegistry(text, map) {
+  // RadioID user.csv / nxdn.csv ("RADIO_ID,CALLSIGN,..."), or a hotspot's DMRIds.dat ("id<TAB>call<TAB>name")
+  let n = 0;
+  for (const line of text.split(/\r?\n/)) {
+    const f = line.split(line.includes("\t") ? "\t" : ",");
+    const id = Number(f[0]);
+    if (!f[1] || !/^[0-9]+$/.test(f[0].trim()) || !(id > 0)) continue;
+    map.set(id, f[1].trim().toUpperCase());
+    n++;
+  }
+  return n;
+}
+
+$("d-radioid").addEventListener("change", async (e) => {
+  const files = [...(e.target.files || [])];
+  W.registry = null;
+  W.registryNames = [];
+  if (files.length) {
+    const map = new Map();
+    let n = 0;
+    for (const f of files) n += parseRegistry(await f.text(), map);
+    W.registry = map;
+    W.registryNames = files.map((f) => f.name);
+    if (!n) W.registryNames = [files.map((f) => f.name).join(", ") + " (no ids found in it)"];
+  }
+  update();
+});
+
+// ------------------------------------------------------------------------------------ step 1: favourites rows
+
+function addFav(f) {
+  if ($("d-favs").children.length >= FAV_MAX) return;
+  const tr = document.createElement("tr");
+  const sel = document.createElement("select");
+  for (const m of Object.keys(FAV)) {
+    const o = document.createElement("option");
+    o.value = m;
+    o.textContent = m === "WX" ? "WIRES-X" : m;
+    sel.appendChild(o);
+  }
+  sel.value = (f && f.mode) || "DMR";
+  const v = document.createElement("input");
+  v.className = "fv";
+  v.autocomplete = "off";
+  v.value = f ? String(f.value).trim() : "";
+  const l = document.createElement("input");
+  l.className = "fl";
+  l.autocomplete = "off";
+  l.maxLength = 16;
+  l.value = (f && f.label) || "";
+  const x = document.createElement("button");
+  x.type = "button";
+  x.className = "x";
+  x.textContent = "remove";
+  x.addEventListener("click", () => { tr.remove(); update(); });
+  const td = (el) => { const t = document.createElement("td"); if (el) t.appendChild(el); return t; };
+  tr.append(td(), td(sel), td(v), td(l), td(x));
+  $("d-favs").appendChild(tr);
+  update();
+}
+
+function setFavs(list) {
+  $("d-favs").textContent = "";
+  for (const f of list.slice(0, FAV_MAX)) addFav(f);
+}
+
+$("d-fav-add").addEventListener("click", () => addFav(null));
+$("st-1").addEventListener("input", update);
+$("st-1").addEventListener("change", update);
+
+// ------------------------------------------------------------------------------------ filling step 1
+
+function setVal(id, v) {
+  if (v === null || v === undefined || v === "") return false;
+  $(id).value = String(v);
+  return true;
+}
+
+function fillFrom(src, onlyEmpty) {
+  const got = [];
+  const put = (id, v, what) => {
+    if (onlyEmpty && $(id).value.trim() !== "") return;
+    if (setVal(id, v)) got.push(what);
+  };
+  put("d-call", src.call, "call sign");
+  if (src.call && (!onlyEmpty || !$("d-memo").value)) $("d-memo").value = src.memo || "";
+  if (!onlyEmpty || !$("d-entry").value) setVal("d-entry", src.entry);
+  put("d-dmr", src.dmr_id, "DMR id");
+  put("d-p25", src.p25_id, "P25 id");
+  put("d-nxdn", src.nxdn_id, "NXDN id");             // only an id set on its own: never the DMR id's low 16 bits
+  if ((src.slot === 1 || src.slot === 2) && !onlyEmpty) { $("d-slot").value = String(src.slot); got.push("timeslot"); }
+  if (src.cc !== null && src.cc !== undefined) put("d-cc", src.cc, "colour code");
+  if (src.favourites && src.favourites.length && (!onlyEmpty || !$("d-favs").children.length)) {
+    setFavs(src.favourites);
+    got.push(`${src.favourites.length} favourite(s)`);
+  }
+  update();
+  return got;
+}
+
+$("d-fill").addEventListener("click", async () => {
+  $("d-fill-state").textContent = "reading the radio…";
+  const r = await readRadio((t) => { $("d-fill-state").textContent = t; });
+  if (!r.ok) {
+    $("d-fill-state").textContent = `${r.title}: ${r.message}`;
+    return;
+  }
+  const d = r.radio;
+  const got = fillFrom({
+    call: d.mycall.call, memo: d.mycall.memo, entry: d.mycall.selected, dmr_id: d.dmr_id, p25_id: d.p25_id,
+    nxdn_id: d.nxdn_id, slot: d.slot, cc: null,
+    favourites: d.favourites.map((f) => ({ mode: f.mode, value: f.dest, label: f.label })),
+  }, false);
+  $("d-fill-state").textContent = (got.length ? "Filled from the radio: " + got.join(", ") + "." : "The radio has none of these set.") +
+    (d.nxdn_id ? "" : " It has no NXDN id of its own.") + " Nothing was written to the radio.";
+});
+
+if (!hasSerial) $("d-fill-state").textContent = "Needs Chrome or Edge on a computer (WebSerial). Type your details instead.";
+
+// ------------------------------------------------------------------------------------ step 2: the backup
+
+function backupGate(ok) {
+  document.dispatchEvent(new CustomEvent("fv-backup", { detail: ok ? { ok: true, name: W.backup.name, size: W.backup.size } : { ok: false } }));
+}
+
+function li(parent, text, cls) {
+  const x = document.createElement("li");
+  x.textContent = text;
+  if (cls) x.className = cls;
+  parent.appendChild(x);
+}
+
+function showBackup(info, name, size) {
+  $("b-name").textContent = `${name} - ${size.toLocaleString()} bytes, checked, kept in this tab's memory only`;
+  $("b-version").textContent = `TH-D74 firmware ${info.version} (identity ${info.identity})`;
+  const mc = info.mycall;
+  $("b-610").textContent = mc.selected ? `entry ${mc.selected} in use: ${mc.call || "(blank)"}${mc.memo ? " /" + mc.memo : ""}` : "no entry selected";
+  const ol = $("b-610-list");
+  ol.textContent = "";
+  mc.entries.forEach((e, k) => li(ol, (e.call || "-") + (e.memo ? " /" + e.memo : "") + (mc.selected === k + 1 ? "   (in use)" : "")));
+  const st = { valid: "valid", absent: "none", bad: "fails its check", foreign: "NOT Frank's (in use)" };
+  $("b-frank").textContent = info.frank
+    ? `settings block ${st[info.v1]}, extension ${st[info.ext]}, favourites ${st[info.fav_state]}`
+    : "none: this backup was made before Frank was installed (normal for a first install)";
+  $("b-ids").textContent = [
+    `DMR ${info.dmr_id || "-"}`, `slot ${info.slot || "-"}`, `P25 ${info.p25_id || "(the DMR id)"}`,
+    `NXDN ${info.nxdn_id || "-"}`, `colour code ${info.cc === null || info.cc === undefined ? "-" : info.cc}`,
+  ].join(", ");
+  $("b-fav-note").textContent = info.favourites.length ? `${info.favourites.length} saved` : "none";
+  const fl = $("b-favs");
+  fl.textContent = "";
+  for (const f of info.favourites) li(fl, f.row);
+  const notes = $("b-notes");
+  notes.textContent = "";
+  for (const n of info.notes) li(notes, n, "warn");
+  $("b-report").hidden = false;
+}
+
+$("b-file").addEventListener("change", async (e) => {
+  const f = e.target.files && e.target.files[0];
+  W.backup = null;
+  backupGate(false);
+  $("b-report").hidden = true;
+  $("b-error").hidden = true;
+  invalidateFile();
+  if (!f) {
+    $("b-state").textContent = "No backup picked.";
+    update();
+    return;
+  }
+  $("b-state").textContent = `checking ${f.name} in this tab (the first time loads Python, about 13 MB)…`;
+  const bytes = new Uint8Array(await f.arrayBuffer());
+  const r = await backupFile("inspect", bytes);
+  if ((e.target.files && e.target.files[0]) !== f) return;            // another file was picked meanwhile
+  if (r.ok) {
+    W.backup = { name: f.name, size: f.size, bytes, info: r.backup };
+    showBackup(r.backup, f.name, f.size);
+    $("b-state").textContent = "Backup checked. Step 3's Patch button no longer waits for it.";
+    backupGate(true);
+  } else {
+    $("b-err-msg").textContent = (r.crash ? "The page could not check it (a fault in the page, not a verdict on your file): " : "") + r.message;
+    $("b-error").hidden = false;
+    $("b-state").textContent = "This file cannot be used. Pick the .d74 that Menu 800 saved.";
+  }
+  update();
+});
+
+$("b-use").addEventListener("click", () => {
+  if (!W.backup) return;
+  const i = W.backup.info;
+  fillFrom({
+    call: i.mycall.call, memo: i.mycall.memo, entry: null, dmr_id: i.dmr_id, p25_id: i.p25_id,
+    nxdn_id: i.nxdn_id, slot: i.slot, cc: i.cc,
+    favourites: i.favourites.map((f) => ({ mode: f.mode, value: f.value.trim(), label: f.label })),
+  }, true);
+});
+
+// ------------------------------------------------------------------------------------ step 6: the settings file
+
+function invalidateFile() {
+  if (W.fileUrl) URL.revokeObjectURL(W.fileUrl);
+  W.fileUrl = null;
+  $("f-done").hidden = true;
+  $("f-error").hidden = true;
+  $("nav-6").textContent = "";
+}
+
+function stamp(d) {
+  // the radio's own name for a save, month first: mmddyyyy_hhmmss.d74 (Menu 810 lists SETTINGS/DATA)
+  const p = (n) => String(n).padStart(2, "0");
+  return `${p(d.getMonth() + 1)}${p(d.getDate())}${d.getFullYear()}_${p(d.getHours())}${p(d.getMinutes())}${p(d.getSeconds())}.d74`;
+}
+
+$("f-make").addEventListener("click", async () => {
+  if (!W.form || !W.backup) return;
+  invalidateFile();
+  $("f-make").disabled = true;
+  $("f-gate").textContent = "writing your details into a copy of the backup, then reading it back…";
+  const form = W.form;
+  const r = await backupFile("edit", W.backup.bytes, form);
+  update();
+  if (!r.ok) {
+    $("f-err-msg").textContent = (r.crash ? "A fault in the page, not in your file: " : "") + r.message;
+    $("f-error").hidden = false;
+    return;
+  }
+  const name = stamp(new Date());
+  W.fileUrl = URL.createObjectURL(new Blob([r.bytes], { type: "application/octet-stream" }));
+  $("f-dl").href = W.fileUrl;
+  $("f-dl").download = name;
+  $("f-dl-name").textContent = name;
+  const rep = r.report, v = rep.values, mc = v.mycall;
+  $("f-summary").textContent = `${rep.changed} byte(s) of your backup changed, in ${rep.steps} write(s); the new file was ` +
+    "read back and every value below is what it holds.";
+  const rows = [
+    ["Menu 610 My Callsign", `entry ${mc.selected} in use: ${mc.call}${mc.memo ? " /" + mc.memo : ""}`],
+    ["DMR id (650)", v.dmr_id], ["P25 id (660)", v.p25_id || `uses the DMR id (${v.dmr_id})`],
+    ["NXDN id (670)", v.nxdn_id || "none - do not transmit NXDN"], ["DMR timeslot (653)", v.slot],
+    ["DMR colour code (652)", v.cc === null ? "-" : v.cc], ["Frank receive / transmit", `${v.rx ? "on" : "off"} / ${v.tx ? "on" : "off"}`],
+    ["Favourites", v.favourites.length ? v.favourites.map((f) => f.row).join(" · ") : "none"],
+  ];
+  const dl = $("f-back");
+  dl.textContent = "";
+  for (const [k, x] of rows) {
+    const dt = document.createElement("dt"), dd = document.createElement("dd");
+    dt.textContent = k;
+    dd.textContent = String(x);
+    dl.append(dt, dd);
+  }
+  const notes = $("f-notes");
+  notes.textContent = "";
+  for (const n of rep.notes) li(notes, n, "warn");
+  li(notes, `Copy ${name} to KENWOOD/TH-D74/SETTINGS/DATA/ on the card, then Menu 810 (step 5) and pick it. The radio restarts with it.`, "ok");
+  $("f-offsets").textContent = rep.offsets.join(" ");
+  $("f-done").hidden = false;
+  $("nav-6").textContent = "✓ file made";
+});
+
+// ------------------------------------------------------------------------------------ step 6: over USB (W4)
+// Two sessions. "Write over USB" reads the radio (read only) and shows the plan: every setting old -> new. Only the
+// confirm button writes, and only that plan (radio.js builds the write gate from its steps). A plan is dropped when
+// step 1 changes, after any write attempt, and on Cancel, so a write always follows a read made for these values.
+
+function dropPlan() {
+  W.plan = null;
+  W.planKey = "";
+  $("u-plan").hidden = true;
+  $("u-ok").checked = false;
+  $("u-confirm").disabled = true;
+}
+
+function usbReset() {
+  dropPlan();
+  $("u-error").hidden = true;
+  $("u-done").hidden = true;
+  $("u-state").textContent = "";
+}
+
+function usbError(title, msg, state, recovery) {
+  $("u-err-title").textContent = title;
+  $("u-err-msg").textContent = msg;
+  const ul = $("u-err-state");
+  ul.textContent = "";
+  for (const x of state || []) li(ul, x, "warn");
+  $("u-err-recover").textContent = recovery || "";
+  $("u-error").hidden = false;
+}
+
+$("u-write").addEventListener("click", async () => {
+  if (!W.form) return;
+  usbReset();
+  const form = W.form, key = JSON.stringify(form);
+  const r = await planWrite(form, (t) => { if (typeof t === "string") $("u-state").textContent = t; });
+  update();
+  if (!r.ok) {
+    $("u-state").textContent = "";
+    usbError(r.title, r.message + " Nothing was written.");
+    return;
+  }
+  if (key !== JSON.stringify(W.form)) { $("u-state").textContent = "Step 1 changed while reading; press Write over USB again."; return; }
+  const p = r.plan;
+  if (!p.steps.length) {
+    $("u-state").textContent = "The radio already holds every value from step 1. Nothing to write; nothing was written.";
+    $("nav-6").textContent = "✓ already set";
+    return;
+  }
+  W.plan = p;
+  W.planKey = key;
+  $("u-state").textContent = "Read the radio. Nothing has been written yet.";
+  $("u-plan-sum").textContent = `${p.changes.length} setting(s) change; ${p.steps.length} single-byte write(s), each ` +
+    "checked against what the radio holds now and read back.";
+  const tb = $("u-rows");
+  tb.textContent = "";
+  for (const c of p.changes) {
+    const tr = document.createElement("tr");
+    [[c.field, ""], [c.old, "old"], ["→", "arrow"], [c.new, "new"]].forEach(([t, cls]) => {
+      const td = document.createElement("td");
+      td.textContent = t;
+      if (cls) td.className = cls;
+      tr.appendChild(td);
+    });
+    tb.appendChild(tr);
+  }
+  const notes = $("u-notes");
+  notes.textContent = "";
+  for (const n of p.notes) li(notes, n, "warn");
+  $("u-confirm").textContent = `Write these ${p.changes.length} change(s) to the radio`;
+  $("u-plan").hidden = false;
+});
+
+$("u-ok").addEventListener("change", () => { $("u-confirm").disabled = !$("u-ok").checked || !W.plan; });
+$("u-cancel").addEventListener("click", () => { dropPlan(); $("u-state").textContent = "Cancelled. Nothing was written."; });
+
+$("u-confirm").addEventListener("click", async () => {
+  const p = W.plan;
+  if (!p || !$("u-ok").checked || W.planKey !== JSON.stringify(W.form)) { dropPlan(); return; }
+  dropPlan();                                                  // one plan, one write: a retry reads the radio again
+  $("u-state").textContent = "writing… do not transmit or touch the radio.";
+  const r = await writePlan(p, (i, n) => { $("u-state").textContent = `writing ${i} of ${n}… do not transmit or touch the radio.`; });
+  update();
+  $("u-state").textContent = "";
+  if (!r.ok) {
+    usbError(r.title || "The write stopped", r.message, r.state, r.recovery);
+    $("nav-6").textContent = "";
+    return;
+  }
+  $("u-done-msg").textContent = r.message;
+  const ul = $("u-done-state");
+  ul.textContent = "";
+  for (const x of r.state || []) li(ul, x, "ok");
+  $("u-log").textContent = (r.log || []).join("\n");
+  $("u-done").hidden = false;
+  $("nav-6").textContent = "✓ written";
+});
+
+document.addEventListener("fv-radio-busy", () => update());
+setCheckForm(() => W.form);
+
+// ------------------------------------------------------------------------------------ step 7: the hotspot sheet
+
+function sheet(c, valid) {
+  const call = c.call || "your call sign";
+  $("h-call").textContent = call;
+  const info = W.backup && W.backup.info && W.backup.info.ext === "valid" ? W.backup.info : null;
+  const nac = info ? info.nac : 0x293, ran = info ? info.ran : 1;
+  const favs = (c.raw.favourites || []).filter((f) => f.value !== "");
+  const of = (m) => favs.filter((f) => f.mode === m).map((f) => (m === "M17" ? f.value : String(digits(f.value))));
+  const dash = (v) => (v === null || v === undefined || v === "" || Number.isNaN(v) ? "-" : String(v));
+  const rows = [
+    ["General", "Node Callsign", dash(c.call), `[General] Callsign=${dash(c.call)}`],
+    ["General", "CCS7/DMR ID", dash(c.dmr), `[General] Id=${dash(c.dmr)}`],
+    ["DMR", "DMR Color Code", dash(digits(c.raw.cc)), `[DMR] ColorCode=${dash(digits(c.raw.cc))}`],
+    ["DMR", "(the radio's timeslot, Menu 653)", String(c.raw.slot), c.raw.slot === 2 ? "a simplex hotspot uses timeslot 2" : "needs a duplex hotspot"],
+  ];
+  if (of("DMR").length) rows.push(["DMR", "Talkgroups in your favourites", of("DMR").join(", "), "BrandMeister links them when you key up"]);
+  if (of("YSF").length) rows.push(["YSF", "DG-IDs in your favourites", of("YSF").join(", "), "DGIdGateway: each needs a room (/etc/dgidgateway)"]);
+  if (of("WX").length) rows.push(["YSF", "YSF Startup Host (WIRES-X room)", of("WX")[0], "YSFGateway [Network] Startup"]);
+  rows.push(["P25", "P25 NAC", nac.toString(16).toUpperCase(), `[P25] NAC=${nac.toString(16).toUpperCase()}` + (info ? "" : " (Frank's default)")]);
+  if (of("P25").length) rows.push(["P25", "P25 Startup Host", of("P25")[0], "P25Gateway [Network] Startup"]);
+  rows.push(["NXDN", "NXDN ID", c.nx ? String(c.nx) : "- (none: your own NXDN id)", `[NXDN] Id=${c.nx ? c.nx : ""}`]);
+  rows.push(["NXDN", "NXDN RAN", String(ran), `[NXDN] RAN=${ran}` + (info ? "" : " (Frank's default)")]);
+  if (of("NXDN").length) rows.push(["NXDN", "NXDN Startup Host", of("NXDN")[0], "NXDNGateway [Network] Startup"]);
+  if (of("M17").length) rows.push(["M17", "Destinations in your favourites", of("M17").join(", "), "M17Gateway"]);
+  rows.push(["Modem", "RX Offset / TX Offset", "0 / 0 to start", "[Modem] RXOffset=0  TXOffset=0 - see below"]);
+  const tb = $("h-rows");
+  tb.textContent = "";
+  for (const r of rows) {
+    const tr = document.createElement("tr");
+    r.forEach((x, i) => {
+      const td = document.createElement("td");
+      td.className = ["mode", "", "v", "ini"][i];
+      td.textContent = x;
+      tr.appendChild(td);
+    });
+    tb.appendChild(tr);
+  }
+  $("h-foot").textContent = (valid ? "From step 1's values" : "Step 1 is not complete yet: the dashes are missing values") +
+    ", " + new Date().toISOString().slice(0, 10) + ". The ids are yours only if RadioID says so.";
+}
+
+$("h-print").addEventListener("click", () => {
+  document.body.classList.add("print-sheet");
+  window.print();
+});
+window.addEventListener("afterprint", () => document.body.classList.remove("print-sheet"));
+
+// ------------------------------------------------------------------------------------ keeping it all current
+
+let lastForm = "";
+
+function update() {
+  [...$("d-favs").querySelectorAll("tr")].forEach((tr, i) => { tr.firstChild.textContent = String(i + 1); });
+  $("d-fav-add").disabled = $("d-favs").children.length >= FAV_MAX;
+  const c = collect();
+  const ids = idcheck(c);
+  const bad = ids.filter((x) => x.cls === "bad");
+  for (const el of $("st-1").querySelectorAll("input.bad")) el.classList.remove("bad");
+  const errs = $("d-errors");
+  errs.textContent = "";
+  for (const e of c.errors) {
+    const el = typeof e.id === "string" ? $(e.id) : e.id;
+    if (el) el.classList.add("bad");
+    li(errs, e.text, "bad");
+  }
+  for (const x of bad) li(errs, "RadioID: " + x.text + " Fix the id, or remove the RadioID file if it is out of date.", "bad");
+  for (const w of c.warnings) li(errs, w);
+  const chk = $("d-idcheck");
+  chk.textContent = "";
+  for (const x of ids) li(chk, x.text, x.cls);
+
+  const valid = c.errors.length === 0 && bad.length === 0;
+  W.form = valid ? c.raw : null;
+  $("d-ok").hidden = !valid;
+  $("d-ok").textContent = valid ? `Ready: ${c.call}, DMR ${c.dmr}` + (c.p25 ? `, P25 ${c.p25}` : "") +
+    (c.nx ? `, NXDN ${c.nx}` : "") + `, timeslot ${c.raw.slot}.` : "";
+  $("nav-1").textContent = valid ? "✓" : "";
+  $("nav-2").textContent = W.backup ? "✓ checked" : "";
+
+  const key = JSON.stringify(W.form);
+  if (key !== lastForm) { lastForm = key; invalidateFile(); if (W.plan) usbReset(); }
+  const usbMissing = [];
+  if (!valid) usbMissing.push("step 1 complete");
+  if (!hasSerial) usbMissing.push("Chrome or Edge on a computer (WebSerial)");
+  $("u-write").disabled = usbMissing.length > 0 || radioBusy();
+  $("u-gate").textContent = usbMissing.length ? "Waiting for: " + usbMissing.join(", ") : "";
+  $("u-gate").classList.toggle("clear", !usbMissing.length);
+  const missing = [];
+  if (!valid) missing.push("step 1 complete");
+  if (!W.backup) missing.push("a checked backup (step 2)");
+  $("f-make").disabled = missing.length > 0;
+  $("f-gate").textContent = missing.length ? "Waiting for: " + missing.join(", ") : "";
+  $("f-gate").classList.toggle("clear", !missing.length);
+  sheet(c, valid);
+}
+
+document.addEventListener("fv-patched", () => { $("nav-3").textContent = "✓ patched"; });
+
+update();

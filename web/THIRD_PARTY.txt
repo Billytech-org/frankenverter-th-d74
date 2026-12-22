@@ -1,0 +1,24 @@
+Third-party software in the Frank Mode install wizard
+=====================================================
+
+The wizard (this folder) is FrankenVerter's own code under the FrankenVerter Personal-Use Licence 1.0
+(LICENSE.txt), with one exception: the Python runtime it loads from vendor/pyodide/.
+
+Pyodide 314.0.8
+---------------
+Files:    vendor/pyodide/ (pyodide.mjs, pyodide.asm.mjs, pyodide.asm.wasm, python_stdlib.zip,
+          pyodide-lock.json, package.json), shipped unmodified.
+Licence:  Mozilla Public License 2.0 (MPL-2.0). Full text: https://www.mozilla.org/en-US/MPL/2.0/
+Source:   https://github.com/pyodide/pyodide
+          Under MPL-2.0 section 3.2 the source code of these files is available from that repository,
+          at the 314.0.8 release.
+
+CPython (bundled inside Pyodide)
+--------------------------------
+Pyodide contains a build of CPython 3.14 for WebAssembly, including its standard library
+(python_stdlib.zip).
+Licence:  Python Software Foundation License Version 2 (PSF-2.0), with the licences of CPython's
+          own bundled components as listed in its LICENSE file.
+          Full text: https://docs.python.org/3/license.html
+Source:   https://github.com/python/cpython
+Copyright (c) 2001 Python Software Foundation. All rights reserved.

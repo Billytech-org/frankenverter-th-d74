@@ -1,0 +1,166 @@
+# Publication checklist
+
+Prepared 2026-12-20 against the pre-publication audit's must-fix list (M1-M13, run 2026-12-15, re-checked
+2026-12-16; the audit document itself is not shipped, because it quotes the identities it asks to remove).
+
+**This repository is local only. It has no remote. Nothing has been pushed from it.** Every owner decision is
+now resolved (`docs/LICENSE_DECISIONS.md`, *Owner's decisions, 2026-12-22*); the public home is
+https://github.com/Billytech-org/frankenverter-th-d74.
+
+## Refresh 2026-12-22 (source `b-mode` at `1f2545b66c9402f9d5af3bc2caf7df09a77db497`)
+
+Method: `git archive 1f2545b` (never the development working tree), merged file by file three ways
+(base `feddaad`, ours = this tree, theirs = `1f2545b`), so every scrub already made here survived; 11 conflicts
+resolved by hand. Same exclusions as below (the excluded paths' newer versions stay excluded).
+
+* **Added:** install wizard W1-W5 (`web/wizard.js`, `radio.js`, `radio-worker.js`, `readonly.js`, `writeguard.js`,
+  `web/py/fvradio.py`, `tools/fvread.py`, `fvd74.py`, `fvwrite.py`, their tests and `tests/fakeradio.py`),
+  waiver 4 (your install is your responsibility) and `web/LICENSE.txt`, `web/THIRD_PARTY.txt`, the Wires-X answer fix,
+  postflash fixes, `docs/INSTALL_GUIDE.md`, `docs/WIZARD.md`, `docs/DSPMEM.md`, `docs/AMBE_PRIOR_ART.md`,
+  `tools/bench/*` (they take every call sign and id as arguments; paths are `$env:USERPROFILE` / `$env:TEMP`),
+  117 emulator / wizard / site screenshots in `docs/journey/img/` (all OCR'd, a sample opened by eye: only
+  `N0CALL`, `3112345`, `1234` and synthetic `N0GAB`/`N0USH`/`N0DEF`/`N0GHI`/`3131313`/`3150001`/`12345`).
+* **`LICENSE`:** approved text, DRAFT line removed (byte-identical to `web/LICENSE.txt`).
+* **Scrubbed in the new material:** the owner's DMR id as hex bytes and the NXDN id's byte encoding
+  (`docs/WIZARD.md`), the owner's ids in `tests/test_fvmenu.py` (now `3112347` / `1234`), the owner's call sign
+  in `docs/WIRESX.md`, another station's call sign and the hotspot's host name (`docs/LESSONS.md`), the private
+  GitHub account name and a workspace path (`docs/LICENSE_DECISIONS.md`), a workspace path (`docs/MANUAL.md`,
+  `docs/QUICKREF.md`), an internal tool name (`docs/AMBE_PRIOR_ART.md`), private-network wording (`tools/fkcat.py`,
+  `tools/catpipe.py`).
+* **Withheld:** `docs/AMBE_PRIOR_ART.md`'s section *OpenD74 in detail*: it summarises OpenD74 **source** read in
+  the 2026-12-21 clean-room breach (`docs/CLEANROOM.md`); a note stands in its place. Owner may restore it.
+* SPDX tag added to `tests/emu/b_sfx.py`; 15 new shebang files committed `100755`.
+* `tests/wxeng_test.c` (7.) and `tests/wxarm_test.c` (N) now SKIP with a message when the excluded Wires-X reply
+  capture is absent (they failed in a public clone otherwise).
+* `tools/mkperm.c` now emits `src/fv_perm.h`'s SPDX line, so `make test` (which regenerates it now that the AMBE+2
+  headers ship) leaves the committed file byte-identical instead of stripping its GPL tag.
+* **Scans of the refreshed repository:** `gitleaks detect --redact --log-opts=--all`: no leaks; `--no-git` over the
+  tree: no leaks. Targeted grep (the same private-item list as before, plus the new items above) over `git log -p
+  --all` and the tree: 0 hits in the tree; in history only private-network wording (`tools/`) and the overlay-network
+  product's name (this file's M8 row) in the earlier commits, no address. `strings` over every PNG/PDF/binary: 0 hits;
+  all 117 new PNGs OCR'd: only test identities. Largest file 317 KB; nothing near 50 MB.
+* **`make test` in a fresh clone** (mbelib-neo populated at the pin, no TI compiler, emulator, stock firmware or
+  RadioID file): **exit 0**; C tests all pass; selftest ALL PASSED; `air_rx.sh` 3 SKIP; Python suite **525 tests
+  OK, 29 skipped**.
+
+
+## Source and method
+
+* **Source:** first the **committed** tree of `b-mode` at `feddaad`, refreshed 2026-12-22 to `1f2545b` (above), not
+  the working tree: that held uncommitted, unverified Wires-X work in progress, and none of it is here.
+* **Branches (M13):** only `b-mode`'s content ships. `main` is an older subset of it. `b-arm` (Kenwood
+  programming-mode protocol reconstruction `tools/fwprog.py`, `tools/rehearse_update.py`) and `b-mode-t4` were
+  **not** copied. Confirmed by the owner 2026-12-22.
+* **Fresh history:** one commit, author and committer `FrankenVerter contributors <noreply@invalid>`, no remote. The
+  AMBE+2 headers, the owner's e-mail addresses and the stray binary `2` were never in this history.
+* `third_party/mbelib-neo` is recorded as a submodule gitlink at the same pin (`361e0c1c`), no bytes vendored.
+
+## Must-fix items
+
+| # | Item | Status | What was done |
+|---|---|---|---|
+| M1 | AMBE+2 headers in pushed history | **superseded 2026-12-21** (owner: ship with the patent named; headers added with a PATENT NOTICE, `FV_NO_AMBE2=1` opt-out kept; see `docs/PUBLIC.md`). Originally done: | `franken/vox_ambe2.h`, `vox_ambe2_enc.h`, `vox_ambe2_tab.h` excluded; fresh history. The `Makefile` sets `FV_NO_AMBE2` when they are absent and drops the `src/fv_perm.h` regeneration rule (it needs them; the generated file is committed). `tests/test_noambe2.py` now asserts the headers are ABSENT and still proves the guard is not vacuous. The whole host build and `make test` run without them (below). |
+| M2 | Owner's call sign / DMR ID / NXDN ID / location | **done** (one owner call, see open decisions) | Every hit reviewed. Owner: `N0CALL` / DMR `3112345` / NXDN `1234`. Other stations heard on the air: `N0OP*`, `N0OTHR`, `N0ABC`. Identifying ids: `NNNN` (the owner's DMR id truncated to 16 bits, from which the DMR id is recoverable) and `XXXXX` (another amateur's NXDN id). Removed: another amateur's name and town, the owner's RadioID town, the owner's id as hex bytes (`docs/STATE.md`). Code: `tests/txframes_test.c` keeps its truncation test with `9999999` as the DMR-sized vector; `src/fv_engine.h` keeps the reasoning without the number; `tests/test_fvcid.py` drops the two literal negative assertions (its `N0`-prefix check already covers the fixture); `tests/test_postflash.py` now asserts every id / call sign in a seed IS the test identity; `tests/callok_test.c` vectors use `N0CALL`-shaped call signs. |
+| M3 | Commit author e-mail | **done** | Fresh history with a neutral author. |
+| M4 | Stray binary `2` | **done** | Not in `feddaad`'s tree (deleted upstream by `76f6ec1`), so not here; never in this history. Still unidentified in the development repo. `.gitignore` keeps `/[0-9]`. |
+| M5 | Off-air recordings and personal captures | **done** | Excluded: `tests/data/air_ysf_ft2d.pcm`, `air_ysf_mmdvm.pcm`, `air_dmr_mmdvm.pcm` (the owner's own transmissions), `tests/data/wx_*.bin` and `WIRESX_FIXTURES.md` (real call sign). `tests/air_rx.sh` skips each missing fixture with a message; the public-domain POCSAG check still runs. New `tests/data/PROVENANCE.md` covers every remaining fixture (W4); `speech_joe_radio.wav` is Piper-TTS synthetic speech (CC0-trained voice, text uses N0CALL). No hotspot backup was ever committed. All 12 `docs/ONAIR_*.md` logs excluded (other hams' call signs and ids, hotspot address). `docs/journey/img/` (50 emulator screenshots) and `docs/gallery/` were checked by eye (a sample of each family and every Franken-Suite screenshot, see *Scan results*): only `N0CALL`, `3112345`, `3112346`, public reflector names. |
+| M6 | No LICENSE file | **done: approved 2026-12-22** (LICENSE_DECISIONS), DRAFT line removed. | `LICENSE` drafted 2026-12-21 from the owner's answers: build and use on own radio, contributions back, no redistribution of builds or modified versions, no commercial use without written permission, operator obligations as a licence condition, standard as-is / liability / trademark wording; patents: no licence granted + AMBE+2 notice (audit default; owner did not choose otherwise). User-supplied third-party data. Needs the owner's read (and ideally a lawyer's) before publishing. |
+| M7 | README written for a private repo | **done** | Rewritten: what it is, status, what a public build can and cannot do, host build and test, what a user must supply, bring-your-own RadioID, bench tool configuration, safety/legal, patents (2028-05-20), licensing. No "Private / do not publish". The retracted GPL analysis and "projected 2028-05" are gone. |
+| M8 | Private network details in `tools/` | **done** | New `tools/fvbench.py`: hotspot, ssh key, known_hosts, CAT port, bench PC, COM port and ssh config all come from `FV_HOTSPOT`, `FV_HOTSPOT_KEY`, `FV_HOTSPOT_KNOWN`, `FV_CAT_PORT`, `FV_BENCH_HOST`, `FV_BENCH_COM`, `FV_SSH_CONFIG` (placeholder defaults `pi-star@pi-star.local`, `127.0.0.1:5590`, `bench`, `COM3`). Applied to `postflash`, `nightrun`, `destrun`, `iqcap`, `iqcal`, `iqdrift`, `bersweep`, `rxsweep`, `txscale`; `frankdest` and `waitradio` take `--host`/`--key` with env defaults. `StrictHostKeyChecking=no` removed (host keys are now checked). Hard-coded development-workspace paths in `Makefile`, `dsp/*`, `tests/*`, `tools/mkupdaters.sh` became `TH_D74` / `FLASH` / `CGT` / `FV_*` variables with neutral defaults. Docs: hotspot name, overlay-network/LAN/Docker addresses, ssh key paths and private workspace paths replaced or removed. |
+| M9 | Source files without SPDX tags | **done** | 56 files tagged: own code `LicenseRef-BICAT-Proprietary`; `src/fv_perm.h` `GPL-2.0-or-later` (generated by GPL `tools/mkperm.c`, used only by GPL `fv_voc_neo.c`); `tests/test_nxdn_ts1a.py` `GPL-2.0-or-later` (imports `third_party/mmdvm-nxdn`). Generators `tools/mktaps.py` and `tools/cwcoef.py` emit the tag, so their outputs stay byte-identical (`tools/cwcoef.py` re-checked). Not taggable in-file: `arm/patch/hooks.json`, `patches/r7_string.json` (JSON); they fall under the repository licence. |
+| M10 | Overstated gitleaks claim | **done** | `docs/PUBLIC.md`'s checklist rewritten: the container hook is staged-diff only, not in the repo, bypassable, blind to call signs; the claim now rests on the full-history scan and targeted grep recorded below. |
+| M11 | IMBE patent claim | **done; US 5,715,365 expired** (issued 1998-02-03, 1994 filing; LICENSE_DECISIONS 2026-12-22) | `docs/PUBLIC.md` names both US 5,517,511 and US 5,715,365 and marks 5,715,365 unverified; `LICENSE` placeholder and README say the same. |
+| M12 | `third_party/mmdvm-rx` missing from the plan | **done** | New `third_party/README.md` lists all three components, their licences and their users; `docs/PUBLIC.md`'s table now lists `mmdvm-rx`, `mmdvm-nxdn`, `fv_perm.h`, `mkperm.c`, `host/fv_host.c` (W8) and describes mbelib-neo's guarded upstream terms as a submodule (W7). |
+| M13 | Which branches ship | **done: `b-mode` confirmed** (LICENSE_DECISIONS 2026-12-22) | `b-mode` only; see *Source and method*. |
+
+### New since the audit: RadioID data is supplied by each user (owner decision 2026-12-20)
+
+**Done.** Checked: no RadioID export or generated call-sign table was ever committed (`arm/patch/fv_csign.c`
+includes a header generated at build time into a temp dir; `tests/data/cs_fixture.csv` / `cid_fixture.csv` are
+synthetic `N0...` data). Behaviour now:
+
+* `tools/mkupdaters.sh` takes the user's own `build/cid/raw/user.csv` (or `FV_CS_CSV`). **Without it the build stops**
+  with a message saying where the file goes; `--no-callsigns` builds anyway with an **empty** table
+  (`FV_CS_CSV=none`, new in `tools/fvcs.py`, tested by `tests/test_fvcs.py`), and caller ID then shows the id number.
+* README section *Caller ID call signs: bring your own RadioID data*; `docs/CALLERID.md` section 6.1 rewritten.
+* `.gitignore` refuses `user.csv`, `*.cid`; `tests/test_fvcid.py` fails if either is ever tracked.
+* Not changed: `tools/fvflag.py`'s `POP` table (per-country DMR registration counts, aggregate figures from
+  n6jet.com that cite radioid.net) - see open decisions.
+
+## Excluded, and why
+
+| Path | Why |
+|---|---|
+| `tests/data/air_ysf_ft2d.pcm`, `air_ysf_mmdvm.pcm`, `air_dmr_mmdvm.pcm` | off-air recordings of the owner's own transmissions |
+| `tests/data/wx_cmd_conn_02034_radio.bin`, `wx_reply_conn_alabama_ysfgw.bin`, `WIRESX_FIXTURES.md` | real call sign, private hotspot capture |
+| `docs/ONAIR_*.md` (12 files) | on-air logs: other hams' call signs and ids, hotspot address |
+| `docs/OWNER_TEST_B.md`, `docs/VERIFY_20261216.md` | owner bench procedures and verification logs with identity / infrastructure |
+| `docs/STATUS.md`, `docs/TODO.md` | private session handoff and work queue (hotspot details, NXDN id) |
+| `docs/PREPUB_AUDIT.md` | quotes every identity, e-mail and address it asks to remove |
+| `docs/superpowers/` | internal AI-session plans and transcripts (W3), ~400 KB |
+| `CLAUDE.md` | internal AI-agent working rules with private paths |
+| working-tree-only files | uncommitted Wires-X work in progress, `build/`, hotspot backups, `docs/journey/` raw material |
+
+Docs that remain still mention some of these by name (links that do not resolve); the README says so.
+
+## Scan results (run 2026-12-20 on this repository)
+
+* `gitleaks detect --redact --log-opts=--all` (gitleaks 8.30.1): **all commits scanned (2 at the time of writing), ~3.9 MB, no leaks found.**
+  `gitleaks detect --no-git` over the working tree: **no leaks found.**
+* Targeted `git grep` over **every blob in history** (and `strings` over every `.pcm`/`.wav`/`.png`) for: the
+  owner's call sign, DMR id, NXDN id and its truncation, the other stations' call signs, names and towns found,
+  the owner's e-mail domains and GitHub account, the overlay-network, LAN and container addresses found by the
+  audit, the bench PC's and the hotspot's host names, the overlay-network client path, the
+  AI-agent config directory, the development workspace path, the hex encoding of the DMR id: **0 hits.** (The
+  pattern list itself is kept out of this repository, since it would republish what it searches for.)
+* E-mail-shaped strings in the tree: only the placeholder default `pi-star@pi-star.local`.
+* Commit metadata: `FrankenVerter contributors <noreply@invalid>` only.
+* Firmware: no `.exe`, `.d74`, `.bin`, `.out`, `.elf`, `.hex`, `.img`, `.iq`, `.raw` file is tracked.
+* Not machine-checkable and therefore NOT certified: identities audible or decodable inside media (only the
+  public-domain POCSAG capture and synthetic TTS speech remain), and images not opened one by one. Opened here: `docs/gallery/raw/11-13` (Franken-Suite) and `15` (boot logo),
+  9 of the 50 `docs/journey/img` files (both montages, wiresx, destfav, cid3d, m63) and `docs/img/m55_main_fm.png`;
+  the audit had opened the 10 `docs/gallery/web` cards and two `docs/img` figures. The rest are tiny emulator
+  crops of the same screens (most under 310 bytes) and were not opened.
+
+## `make test` in this tree
+
+Run in a fresh `git clone` of this repository, with `third_party/mbelib-neo` populated, no TI compiler, no
+emulator, no stock firmware and no RadioID file - the position of a new public user:
+
+* **Exit status 0.** Every C test passed (route, pick, txgate, pocsag 191, cid, cw*, flag, cs, fav, wiresx,
+  wxeng, wxarm, trim, sdline, sdpost, txframes 435, txrel 41, e5); `tests/selftest.sh` ALL PASSED on both back
+  ends (that run predates 2026-12-21, when the AMBE+2 coder was added: `-v own` was then silent for DMR/NXDN/YSF
+  voice; re-run below).
+* `tests/air_rx.sh`: 3 SKIP (fixtures not distributed), POCSAG ok, PASSED.
+* `cs-real`: SKIPPED (no RadioID download). `cross-check`: ARM ok, `cl6x` skipped (not installed).
+* Python suite: **449 tests, OK, 30 skipped** - 17 need the Kenwood V1.11 updater, 5 the stock flash image,
+  2 the emulator flash, 2 a RadioID download, 2 `build/fv_dvnet` (not built by `make test`), 1 the AMBE+2
+  premise check, 1 a kept hotspot dump, 1 the TH-D74 checkout.
+* Fixed on the way: the development repository tracks every file as `100644` (it lives on a filesystem where git
+  ignores the mode), so a normal clone could not run `tests/air_rx.sh`. Here the 109 files with a shebang are
+  committed `100755`.
+
+### Re-run 2026-12-21, after the AMBE+2 coder was added
+
+Copy of this tree with `third_party/mbelib-neo` populated at the pin: `make test` **exit 0**, 448 tests OK (29
+skipped), selftest PASSED on both back ends, and `-v own` now carries voice in all five modes (speaker RMS 1831-2313,
+DMR / NXDN / YSF no longer silent). `tests/test_noambe2.py` 5/5 (headers present with PATENT NOTICE; deleting them
+still builds; guard not vacuous). DSP module with TI `cl6x`: default build OK, FVDDR free 3,861 B, AMBE+2 symbols
+present; `FV_NO_AMBE2=1` build OK, FVDDR free 42,621 B, no AMBE+2 symbols.
+
+## Owner decisions: all resolved (`docs/LICENSE_DECISIONS.md`, 2026-12-22)
+
+1. **Licence text:** approved as drafted (FrankenVerter Personal-Use Licence 1.0); DRAFT line removed.
+2. **Copyright notices:** "Billy G. Alexander" kept (already public on the site).
+3. **Publication identity:** neutral author `FrankenVerter contributors <noreply@invalid>` kept.
+4. **Regional hint:** Alabama defaults kept (public BrandMeister talkgroups and YSF rooms).
+5. **`tools/fvflag.py` `POP`:** kept (aggregate public statistics).
+6. **US 5,715,365:** expired (issued 1998-02-03 on a 1994 filing).
+7. **Branch:** `b-mode`; `b-arm`'s updater-protocol tools stay out.
+8. **Stray `2`:** irrelevant here (never in this history).
+9. **Host keys:** unchanged; add the hotspot to `known_hosts` before using the bench tools.
+10. **Web patcher payload:** includes the AMBE+2 coder (2026-12-21), empty call-sign table.
+* **Distribution:** the web patcher at https://billytech.org/ham/kenwood/th-d74/frank/ plus the source at
+  https://github.com/Billytech-org/frankenverter-th-d74; waiver 4 (install at your own risk) on the page.
+* **Patent (AMBE+2, US 8,359,197):** shipped with the patent named (2026-12-21). An attorney's opinion was
+  recommended and has **not** been obtained; the owner accepted that.

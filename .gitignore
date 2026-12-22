@@ -1,0 +1,34 @@
+build/
+*.o
+*.pcm
+__pycache__/
+!tests/data/*.pcm
+
+# accidental shell-redirect dumps ("cmd >2" instead of "cmd 2>")
+/[0-9]
+
+# the web patcher's generated payload and its third-party runtime: never committed
+/web/payload/
+/web/vendor/
+
+# Firmware and images: Kenwood's code, never committed or shared (belt and braces; they belong under build/)
+*.d74
+*.exe
+*.bin
+!tests/data/*.bin
+*.k.bin
+*.out
+*.elf
+*.hex
+*.img
+*.iq
+*.raw
+
+# Third-party data each user supplies for themselves: never committed
+user.csv
+*.cid
+*.CID
+
+# Off-air recordings of real operators (tests/data/PROVENANCE.md)
+tests/data/air_*.pcm
+tests/data/wx_*.bin

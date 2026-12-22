@@ -1,0 +1,26 @@
+/* SPDX-License-Identifier: LicenseRef-BICAT-Proprietary */
+@page { size: A4 portrait; margin: 16mm 15mm 14mm 15mm;
+        @bottom-center { content: counter(page); font-family: "DejaVu Sans", sans-serif; font-size: 8pt; color: #666; } }
+html { font-family: "DejaVu Sans", sans-serif; font-size: 9pt; line-height: 1.38; }
+body { margin: 0; }
+h1.title { font-size: 20pt; margin-bottom: 2mm; }
+p.subtitle { font-size: 11pt; color: #444; margin-top: 0; }
+h1 { font-size: 14pt; margin: 6mm 0 2mm 0; border-bottom: 1pt solid #000; padding-bottom: 1mm; break-after: avoid; }
+h2 { font-size: 11pt; margin: 4mm 0 1.5mm 0; break-after: avoid; }
+h3 { font-size: 9.5pt; margin: 3mm 0 1mm 0; break-after: avoid; }
+table { border-collapse: collapse; width: 100%; margin: 2mm 0 3mm 0; font-size: 8pt; }
+th, td { border: 0.4pt solid #999; padding: 0.8mm 1.5mm; text-align: left; vertical-align: top; }
+th { background: #e8e8e8; font-weight: bold; }
+blockquote { border-left: 2.5pt solid #333; background: #f4f4f4; margin: 3mm 0; padding: 2mm 4mm; }
+pre { background: #f4f4f4; border: 0.4pt solid #bbb; padding: 1.5mm 2mm; font-size: 8pt; overflow-wrap: break-word; }
+code { font-family: "DejaVu Sans Mono", monospace; font-size: 8pt; }
+#TOC { font-size: 8.5pt; }
+.pagebreak { break-after: page; }
+
+/* Screenshots. The panel is 240 x 180 and every shot is a 2x nearest-neighbour read of it, so the printed
+   width must stay an integer fraction of 480 px or the pixels stop being square - the same rule as
+   docs/gallery/MANIFEST.md. 60 mm at A4 is comfortable beside 9pt text and leaves the grid intact. */
+img { display: block; width: 60mm; height: auto; image-rendering: pixelated; margin: 2mm auto 1mm auto;
+      border: 0.4pt solid #999; }
+figure { margin: 3mm 0; break-inside: avoid; }
+figcaption { font-size: 7.5pt; color: #333; text-align: center; margin: 0 10mm 2mm 10mm; }

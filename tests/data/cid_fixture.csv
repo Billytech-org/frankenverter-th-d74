@@ -1,0 +1,45 @@
+RADIO_ID,CALLSIGN,FIRST_NAME,LAST_NAME,CITY,STATE,COUNTRY
+1234,N0LOW,Lowell,Idd,Nowhere,,United States
+208001,N0RPTF,Repeat,Fr,Paris,,France
+2080010,N0FRA,Francois,Avrill,Lyon,,France
+2340001,N0GBA,Gilbert,Bast,Leeds,,United Kingdom
+2340002,N0GBB,Gwen,Bast,Leeds,,United Kingdom
+2350007,N0GBC,Gordon,Cass,Cardiff,,United Kingdom
+2620100,N0DEA,Dieter,Abend,Koeln,,Germany
+2630100,N0DEB,Dora,Bruck,Kiel,,Germany
+2640100,N0DEC,Dirk,Clausen,Mainz,,Germany
+3022001,N0CAA,Carl,Arsenault,Quebec,QC,Canada
+3023002,N0CAB,Celine,Boyer,Ottawa,ON,Canada
+3100001,N0USA,Ulysses,Sanborn,Austin,TX,United States
+3100002,N0USB,Una,Sanborn,Austin,TX,United States
+3101000,N0USC,Umberto,Castell,Mesa,AZ,United States
+3110500,N0USD,Udo,Danforth,Tulsa,OK,United States
+3112345,N0CALL,Nobody,Atall,Testville,TX,United States
+3112346,N0CALX,Nolan,Atallburyshire,Testville,TX,United States
+3120001,N0USE,Ursula,Evans,Miami,FL,United States
+3130001,N0USF,Ulric,Farr,Boise,ID,United States
+3140001,N0USG,Ulla,Gaines,Dover,DE,United States
+3150001,N0USH,Uriah,Hart,Macon,GA,United States
+3160001,N0USI,Ula,Innes,Salem,OR,United States
+3170001,N0USJ,Usman,Jeffers,Reno,NV,United States
+3300001,N0PRA,Pablo,Rivera,Ponce,PR,Puerto Rico
+3320001,N0VIA,Vera,Isaacs,Christiansted,VI,U.S. Virgin Islands
+3340001,N0MXA,Mateo,Xavier,Monterrey,,Mexico
+4400001,N0JPA,Jun,Arai,Osaka,,Japan
+4410001,N0JPB,Jiro,Baba,Sendai,,Japan
+5050001,N0AUA,Angus,Urquhart,Perth,WA,Australia
+5350001,N0GUA,Gil,Uyeda,Hagatna,GU,Guam
+6580001,N0SHA,Sam,Helena,Georgetown,,Saint Helena
+7240001,N0BRA,Bruno,Rezende,Recife,,Brazil
+7300001,N0CLA,Camila,Lagos,Arica,,Chile
+9999999,N0TOP,Topmost,Record,Edge,,International
+3112345,N0DUPE,Duplicate,One,Nowhere,,United States
+2340001,N0DUPF,Duplicate,Two,Nowhere,,United States
+3100003,N0VERYLONGCALL,Lon,Gcall,Nowhere,,United States
+3100004,N0USK,Ulf,Kerr,Provo,UT,United States
+3100005,N0USL,Uma,Lentz,Omaha,NE,United States
+3100006,N0USM,Uri,Moss,Fargo,ND,United States
+3100007,N0USN,Ute,Noll,Butte,MT,United States
+3100008,N0USO,Ugo,Oakes,Laramie,WY,United States
+3100009,N0USP,Unity,Pratt,Pierre,SD,United States
+3100010,N0USQ,Urban,Quade,Topeka,KS,United States
