@@ -23,6 +23,7 @@
 #define FV_FLAG_HOST_TEST 1
 #define FV_LAST_MODE_W 8                 /* arm/patch/fv_kw.h; tests/test_statlayout.py checks those against fv_stat */
 #define FV_SRC_W      12
+#define FV_SRC_CALL_W 15                 /* three words of packed text (arm/patch/fv_cat.c fv_stat_text) */
 
 uint8_t  fv_flag_t_sq = 6;               /* [0xC235D3C8 + 0xC]: 6 Off, 7 Code, 8 Callsign */
 uint16_t fv_flag_t_est[64];              /* band A's element states, 0xC235A324 */
@@ -65,6 +66,48 @@ void kw_elem_post(int band, int elem, int state)
 }
 
 #include "../arm/patch/fv_flag.c"
+
+/* The NXDN registry's country (arm/patch/fv_csign.c, from tools/fvcs.py's table): a stand-in with three units -
+ * 12346 US, 12347 DE, 12348 GB - and one whose number is out of range (999: what a corrupt table byte would be). */
+static int t_cc(const char *iso)
+{
+    for (int i = 0; i < FV_CC_N; i++) if (fv_cc_iso[i][0] == iso[0] && fv_cc_iso[i][1] == iso[1]) return i + 1;
+    return 0;
+}
+int fv_nx_country(uint32_t id)
+{
+    return id == 12346 ? t_cc("US") : id == 12347 ? t_cc("DE") : id == 12348 ? t_cc("GB") : id == 12349 ? 999 : 0;
+}
+/* ... and its call signs: 12350 is in the list with a call sign and NO country (Reunion's row in the real list),
+ * so the flag falls back to the prefix; 12345 is not in it at all. */
+int fv_nx_lookup(uint32_t id, char *out)
+{
+    const char *c = id == 12350 ? "F5ABC" : id == 12351 ? "3D2AG" : id >= 12346 && id <= 12348 ? "N0NXA" : 0;
+    memset(out, 0, 8);
+    if (!c) return 0;
+    strcpy(out, c);
+    return 1;
+}
+/* arm/patch/fv_cat.c's, over the stand-in fv_stat (t_stat is declared above) */
+void fv_stat_text(unsigned w, unsigned n, char *out, unsigned cap)
+{
+    unsigned k = 0;
+    for (unsigned i = 0; i < n && k + 4 < cap; i++)
+        for (int b = 0; b < 4; b++) {
+            char c = (char)(t_stat[w + i] >> (8 * b));
+            out[k++] = (c >= ' ' && c < 0x7F) ? c : ' ';
+        }
+    while (k > 0 && out[k - 1] == ' ') k--;
+    out[k < cap ? k : cap - 1] = 0;
+}
+/* the call-sign field the DSP copies into fv_stat.src_call: 12 bytes, space-padded as YSF pads it */
+static void set_call(const char *c)
+{
+    char b[12];
+    memset(b, ' ', sizeof b);
+    memcpy(b, c, strlen(c) < 12 ? strlen(c) : 12);
+    memcpy(&t_stat[FV_SRC_CALL_W], b, 12);
+}
 
 #define BX 76
 #define BY 20
@@ -164,10 +207,35 @@ static void test_country(void)
     OK(fv_flag_country(FVP_DMR, 311234) == us, "a six-digit repeater id 311234 -> US");
     for (int m = FVP_NONE; m <= FVP_DSTAR; m++)
         if (m != FVP_DMR && m != FVP_P25)
-            OK(fv_flag_country(m, 3112345) == 0, "mode %d has no country (NXDN 16-bit, YSF/M17 calls)", m);
+            OK(fv_flag_country(m, 3112345) == 0, "mode %d has no country for 3112345 (NXDN: not in its registry)", m);
+    OK(fv_flag_country(FVP_NXDN, 12346) == us && fv_flag_country(FVP_NXDN, 12347) == de
+       && fv_flag_country(FVP_NXDN, 12348) == gb, "NXDN: the registry's country (12346 US, 12347 DE, 12348 GB)");
+    OK(fv_flag_country(FVP_NXDN, 12345) == 0 && fv_flag_country(FVP_NXDN, 12349) == 0,
+       "NXDN: not in the registry, or a country number out of range: none");
+    OK(fv_flag_country(FVP_DMR, 12346) == 0 && fv_flag_country(FVP_YSF, 12346) == 0,
+       "the NXDN registry is not consulted for other modes");
     OK(fv_flag_country(FVP_DMR, 0) == 0 && fv_flag_country(FVP_DMR, 99999) == 0, "low ids: none");
     OK(fv_flag_country(FVP_DMR, 10000000) == 0 && fv_flag_country(FVP_DMR, 0xFFFFFF) == 0, "8 digits: none");
     OK(fv_flag_country(FVP_DMR, 9991234) == 0 && fv_flag_country(FVP_DMR, 1001234) == 0, "unallocated MCC: none");
+    /* the prefix route (2026-12-23): YSF / M17 from the call sign, NXDN from the call sign when the record has no
+     * country. tests/test_fvpfx.py runs fv_pfx.h itself against tools/fvpfx.py over every series. */
+    int fr = cc_of("FR"), au = cc_of("AU");
+    OK(fv_flag_country_of(FVP_YSF, 0, "N0DEF     ") == us, "YSF N0DEF -> US");
+    OK(fv_flag_country_of(FVP_YSF, 0, "DL0CALL") == de, "YSF DL0CALL -> DE");
+    OK(fv_flag_country_of(FVP_M17, 0, "G0CALL M") == gb, "M17 'G0CALL M' -> GB");
+    OK(fv_flag_country_of(FVP_M17, 0, "VK2ABC") == au, "M17 VK2ABC -> AU");
+    OK(fv_flag_country_of(FVP_YSF, 0, "DL/N0CALL") == de, "DL/N0CALL -> DE: the leading prefix wins");
+    OK(fv_flag_country_of(FVP_YSF, 0, "N0CALL/P") == us && fv_flag_country_of(FVP_YSF, 0, "N0CALL/QRP") == us,
+       "/P and /QRP are ignored");
+    OK(fv_flag_country_of(FVP_YSF, 0, "N0CALL/MM") == 0 && fv_flag_country_of(FVP_M17, 0, "N0CALL/AM") == 0,
+       "/MM and /AM: no flag");
+    OK(fv_flag_country_of(FVP_YSF, 0, "3112345") == 0, "an all-digit field (a DMR id in YSF): no flag");
+    OK(fv_flag_country_of(FVP_YSF, 0, 0) == 0 && fv_flag_country_of(FVP_YSF, 0, "") == 0, "no call sign: none");
+    OK(fv_flag_country_of(FVP_DSTAR, 0, "DL0CALL") == 0, "D-STAR stays stock");
+    OK(fv_flag_country_of(FVP_DMR, 3112345, "DL0CALL") == us, "DMR keeps the MCC route, whatever the text");
+    OK(fv_flag_country(FVP_NXDN, 12347) == de, "NXDN: the registry's country wins over the prefix (N0NXA)");
+    OK(fv_flag_country(FVP_NXDN, 12350) == fr, "NXDN: no country in the record -> the call sign's prefix (F5ABC)");
+    OK(fv_flag_country(FVP_NXDN, 12351) == 0, "NXDN: an ambiguous prefix (3D2): none");
 }
 
 static void test_gates(void)
@@ -256,9 +324,25 @@ static void test_tick(uint16_t bg)
     OK(fv_flag_shown() == 0 && !fv_flag_up, "bg %04x: recent DMR but fv_stat says P25: nothing", bg);
     heard(FVP_NXDN, 3112345); fv_flag_tick(1, FVP_NXDN);
     heard(FVP_YSF, 0); fv_flag_tick(1, FVP_YSF);
-    OK(!fv_flag_up && box_px_not(bg) == 0, "bg %04x: NXDN / YSF: nothing", bg);
+    OK(!fv_flag_up && box_px_not(bg) == 0, "bg %04x: NXDN not in the registry / YSF: nothing", bg);
+    heard(FVP_NXDN, 12347); fv_flag_tick(1, FVP_NXDN);
+    OK(flag_matches(de), "bg %04x: NXDN 12347 -> DE (the registry's country)", bg);
+    heard(FVP_YSF, 0); fv_flag_tick(1, FVP_YSF);
+    OK(!fv_flag_up && box_px_not(bg) == 0, "bg %04x: then YSF: cleared", bg);
     heard(FVP_P25, 3112345); fv_flag_tick(1, FVP_P25);
     OK(flag_matches(us), "bg %04x: P25 3112345 -> US", bg);
+    /* YSF / M17: the prefix of the call sign in fv_stat.src_call */
+    heard(FVP_YSF, 0); set_call("DL0CALL"); fv_flag_tick(1, FVP_YSF);
+    OK(flag_matches(cc_of("DE")), "bg %04x: YSF DL0CALL -> the DE flag", bg);
+    heard(FVP_M17, 0); set_call("N0CALL/P"); fv_flag_tick(1, FVP_M17);
+    OK(flag_matches(us), "bg %04x: M17 N0CALL/P -> the US flag", bg);
+    heard(FVP_YSF, 0); set_call("G0CALL"); fv_flag_tick(1, FVP_YSF);
+    OK(fv_flag_shown() == gb && box_px_not(bg) > 40, "bg %04x: YSF G0CALL -> GB letters", bg);
+    heard(FVP_YSF, 0); set_call("N0CALL/MM"); fv_flag_tick(1, FVP_YSF);
+    OK(!fv_flag_up && box_px_not(bg) == 0, "bg %04x: YSF N0CALL/MM -> cleared, no flag", bg);
+    heard(FVP_YSF, 0); set_call("DL0CALL"); fv_flag_tick(1, FVP_M17);
+    OK(!fv_flag_up, "bg %04x: recent M17 but fv_stat says YSF: nothing", bg);
+    set_call("");
 }
 
 static void test_squelch(uint16_t bg)

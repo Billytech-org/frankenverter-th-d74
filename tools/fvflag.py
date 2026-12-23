@@ -110,6 +110,47 @@ POP = {
     'MW': 1, 'MR': 1, 'MS': 1, 'SH': 1, 'SN': 1, 'SC': 1, 'SD': 1, 'TG': 1, 'TO': 1, 'WS': 1,
 }
 
+# RadioID's COUNTRY column (its NXDN list, nxdn.csv, carries no MCC: NXDN unit ids are 16-bit and outside the
+# DMR-MARC scheme) -> ISO 3166-1 alpha-2. Written 2026-12-22 for the names in RadioID's NXDN list of that day; the
+# alpha-2 codes are ISO 3166-1's. A name not here, or a place with no MCC above (Reunion, Bonaire, Martinique), gets
+# no country: the NXDN caller then shows no flag, as before. tools/fvcs.py --report counts those rows.
+RADIOID_COUNTRY = {
+    'United States': 'US', 'Brazil': 'BR', 'Luxemburg': 'LU', 'Luxembourg': 'LU', 'Portugal': 'PT',
+    'United Kingdom': 'GB', 'Canada': 'CA', 'Spain': 'ES', 'Korea Republic of': 'KR', 'Thailand': 'TH',
+    'Japan': 'JP', 'Sweden': 'SE', 'Italy': 'IT', 'Taiwan': 'TW', 'Australia': 'AU', 'New Zealand': 'NZ',
+    'France': 'FR', 'Corsica': 'FR', 'China': 'CN', 'Germany': 'DE', 'India': 'IN', 'United Arab Emirates': 'AE',
+    'Greece': 'GR', 'Chile': 'CL', 'Dominican Republic': 'DO', 'Moldova': 'MD', 'Argentina Republic': 'AR',
+    'Argentina': 'AR', 'Trinidad and Tobago': 'TT', 'Puerto Rico': 'PR', 'Mexico': 'MX',
+    'Bosnia and Hercegovina': 'BA', 'Bosnia and Herzegovina': 'BA', 'Philippines': 'PH', 'El Salvador': 'SV',
+    'Switzerland': 'CH', 'Israel': 'IL', 'Turkiye': 'TR', 'T\u00fcrkiye': 'TR', 'Turkey': 'TR', 'Austria': 'AT',
+    'Croatia': 'HR', 'Poland': 'PL', 'Netherlands': 'NL', 'Bulgaria': 'BG', 'Bahamas': 'BS', 'Venezuela': 'VE',
+    'Costa Rica': 'CR', 'Belgium': 'BE', 'Haiti': 'HT', 'Ireland': 'IE', 'Denmark': 'DK', 'Romania': 'RO',
+    'Panama': 'PA', 'Norway': 'NO', 'Oman': 'OM', 'Estonia': 'EE', 'Finland': 'FI', 'Slovenia': 'SI',
+    'Ukraine': 'UA', 'Uruguay': 'UY', 'Ecuador': 'EC', 'Serbia': 'RS', 'Russia': 'RU', 'South Africa': 'ZA',
+    'Slovakia': 'SK', 'Montenegro': 'ME', 'Indonesia': 'ID', 'Colombia': 'CO', 'Czech Republic': 'CZ',
+    'Malaysia': 'MY', 'Macedonia': 'MK', 'North Macedonia': 'MK', 'Lithuania': 'LT', 'Kazakhstan': 'KZ',
+    'Morocco': 'MA', 'Nicaragua': 'NI', 'Bangladesh': 'BD', 'Paraguay': 'PY', 'Sri Lanka': 'LK', 'Latvia': 'LV',
+    'Hungary': 'HU', 'Guatemala': 'GT', 'U.S. Virgin Islands': 'VI', 'Liechtenstein': 'LI', 'Pakistan': 'PK',
+    'Belarus': 'BY', 'Singapore': 'SG', 'Micronesia': 'FM', 'Honduras': 'HN', 'Lebanon': 'LB', 'Nepal': 'NP',
+    'Gibraltar': 'GI', 'Falkland Islands': 'FK', 'Malta': 'MT', 'Peru': 'PE', 'Bermuda': 'BM',
+    'Saudi Arabia': 'SA', 'Jamaica': 'JM', 'Cuba': 'CU', 'Guadeloupe': 'GP', 'Armenia': 'AM',
+    'Faroe Islands': 'FO', 'Hong Kong': 'HK', 'Saint Vincent and the Grenadines': 'VC', 'Kuwait': 'KW',
+    'Cyprus': 'CY', 'Georgia': 'GE', 'Aruba': 'AW', 'Egypt': 'EG', 'Andorra': 'AD', 'Bahrain': 'BH',
+    'Brunei Darussalam': 'BN', 'Barbados': 'BB', 'Iceland': 'IS', 'Uzbekistan': 'UZ', 'Azerbaijan': 'AZ',
+    'Macao': 'MO', 'San Marino': 'SM', 'Antigua and Barbuda': 'AG', 'Vietnam': 'VN', 'British Virgin Islands': 'VG',
+    'Kenya': 'KE', 'Cayman Islands': 'KY', 'Saint Kitts and Nevis': 'KN', 'Dominica': 'DM', 'Iran': 'IR',
+    'Belize': 'BZ', 'Guam': 'GU',
+}
+
+
+def country_number(name):
+    """A RadioID country name -> 1 + its index into fv_cc_iso / fv_cc_glyph (the sorted ISO codes of MCC, the
+    order header() writes), or 0 = no country. At most 224 + 1, so never the byte 0xFF (tools/fvcs.py)."""
+    iso = RADIOID_COUNTRY.get(name.strip())
+    countries = sorted({c for _, c in MCC})
+    return 1 + countries.index(iso) if iso in countries else 0
+
+
 # Territories that fly another country's flag: the glyph is shared, the alpha-2 code is not.
 ALIAS = {'PR': 'US', 'VI': 'US', 'GU': 'US', 'AS': 'US', 'GP': 'FR', 'GF': 'FR', 'PM': 'FR', 'WF': 'FR',
          'NC': 'FR', 'PF': 'FR', 'TF': 'FR'}

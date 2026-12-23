@@ -130,5 +130,118 @@ class Real(unittest.TestCase):
         self.assertLess(self.t['stats']['bytes'], 700 * 1024)
 
 
+def nx_bytes(t):
+    return table_bytes(t) + (t['cc'],)
+
+
+class NxdnFixture(unittest.TestCase):
+    """The NXDN unit id -> call sign + country table (docs/CALLERID.md section 6.2), from the synthetic fixture."""
+    @classmethod
+    def setUpClass(cls):
+        cls.t = fvcs.build_nx(fvcs.read_rows(fvcs.NX_FIXTURE, country=True))
+
+    def test_edge_rows(self):
+        t = self.t
+        self.assertEqual(fvcs.lookup(t, 12346), 'N0NXA')             # the first of a duplicated id wins
+        self.assertEqual(fvcs.lookup(t, 1), 'N0ONE')
+        self.assertEqual(fvcs.lookup(t, 249), 'N0PGA')               # either side of a page boundary
+        self.assertEqual(fvcs.lookup(t, 250), 'N0PGB')
+        self.assertEqual(fvcs.lookup(t, 500), 'N0LOWR')
+        self.assertEqual(fvcs.lookup(t, 65499), 'N0PGZ')             # either side of the last page's start
+        self.assertEqual(fvcs.lookup(t, 65500), 'N0LPG')
+        self.assertEqual(fvcs.lookup(t, 65535), 'N0END')             # the last id of the 16-bit space
+        for rid in (0, 12345, 1001, 1002, 1003, 65536, 65749, 2 ** 24, 3112345):
+            self.assertIsNone(fvcs.lookup(t, rid), rid)               # absent, 7 chars, '/', empty, out of range
+        st = t['stats']
+        self.assertEqual((st['count'], st['dupes'], st['bad_call'], st['out_of_range']), (13, 1, 3, 1))
+
+    def test_countries(self):
+        cc = sorted({c for _, c in fvcs.fvflag.MCC})
+        num = lambda iso: 1 + cc.index(iso)
+        t = self.t
+        self.assertEqual(fvcs.country(t, 12346), num('US'))
+        self.assertEqual(fvcs.country(t, 12347), num('DE'))
+        self.assertEqual(fvcs.country(t, 12348), num('GB'))
+        self.assertEqual(fvcs.country(t, 30000), num('PR'))
+        self.assertEqual(fvcs.country(t, 12349), 0)                   # 'Atlantis': in the table, no country
+        self.assertEqual(fvcs.lookup(t, 12349), 'N0NXD')
+        self.assertEqual(fvcs.country(t, 12345), 0)                   # not in the table
+        self.assertEqual(t['stats']['no_country'], 1)
+        self.assertLess(max(t['cc']), 0xFF)
+        self.assertLessEqual(len(cc) + 1, 0xFE)
+
+    def test_every_radioid_name_maps_to_a_country_of_the_table(self):
+        for name in fvcs.fvflag.RADIOID_COUNTRY:
+            self.assertGreater(fvcs.fvflag.country_number(name), 0, name)
+
+    def test_directory(self):
+        d = self.t['dir']
+        self.assertEqual(len(d), fvcs.NX_PAGES + 1)
+        self.assertEqual((d[0], d[-1]), (0, self.t['stats']['count']))
+        self.assertTrue(all(a <= b for a, b in zip(d, d[1:])))
+        self.assertGreaterEqual(fvcs.NX_PAGES * fvcs.PAGE, fvcs.NX_END)
+
+    def test_no_local_ram_word_at_any_alignment(self):
+        for part in nx_bytes(self.t):
+            for k in range(4):
+                self.assertEqual(armbuild.local_ram_words(b'\0' * k + part + b'\0' * 4), [])
+        for part in nx_bytes(self.t)[1:]:
+            self.assertNotIn(0xFF, part)
+
+    def test_header_and_empty(self):
+        text, t, sha = fvcs.nx_header(fvcs.NX_FIXTURE)
+        self.assertIn('#define FV_NX_N     13u', text)
+        self.assertIn('#define FV_NX_PAGES 263u', text)
+        self.assertIn('fv_nx_cc[13]', text)
+        self.assertIn(sha, text)
+        text, t, _ = fvcs.nx_header(fvcs.EMPTY)
+        self.assertIn('#define FV_NX_N     0u', text)
+        self.assertEqual(t['dir'], [0] * (fvcs.NX_PAGES + 1))
+        self.assertIsNone(fvcs.lookup(t, 12346))
+
+    def test_source_is_the_fixture_unless_named(self):
+        old = os.environ.pop('FV_NXDN_CSV', None)
+        try:
+            self.assertEqual(fvcs.nx_source(), fvcs.NX_FIXTURE)
+            os.environ['FV_NXDN_CSV'] = 'none'
+            self.assertEqual(fvcs.nx_source(), fvcs.EMPTY)
+        finally:
+            os.environ.pop('FV_NXDN_CSV', None)
+            if old is not None:
+                os.environ['FV_NXDN_CSV'] = old
+
+    def test_fixture_is_synthetic(self):
+        for row in fvcs.read_rows(fvcs.NX_FIXTURE):
+            self.assertTrue(row[1] == '' or row[1].startswith('N0'), row)
+
+
+@unittest.skipUnless(os.path.exists(fvcs.NX_REAL), 'no build/cid/raw/nxdn.csv: the real NXDN table is not checked')
+class NxdnReal(unittest.TestCase):
+    """The user's own RadioID nxdn.csv: every record decodes, the lint holds, and it costs what section 6.2 says."""
+    @classmethod
+    def setUpClass(cls):
+        cls.rows = fvcs.read_rows(fvcs.NX_REAL, country=True)
+        cls.t = fvcs.build_nx(cls.rows)
+
+    def test_every_record(self):
+        first = {}
+        for rid, call, ctry in self.rows:
+            if 0 <= rid < 65536 and rid not in first:
+                first[rid] = (call, ctry)
+        for rid, (call, ctry) in first.items():
+            ok = bool(fvcs.CALL_RE.match(call))
+            self.assertEqual(fvcs.lookup(self.t, rid), call if ok else None, rid)
+            if ok:
+                self.assertEqual(fvcs.country(self.t, rid), fvcs.fvflag.country_number(ctry), rid)
+
+    def test_lint_and_size(self):
+        for part in nx_bytes(self.t)[1:]:
+            self.assertNotIn(0xFF, part)
+        for part in nx_bytes(self.t):
+            for k in range(4):
+                self.assertEqual(armbuild.local_ram_words(b'\0' * k + part + b'\0' * 4), [])
+        self.assertLess(self.t['stats']['bytes'], 256 * 1024)
+
+
 if __name__ == '__main__':
     unittest.main()

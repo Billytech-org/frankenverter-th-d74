@@ -186,10 +186,14 @@ def build(flash_path, hooks_path, outdir, extra_src=(), allow_no_hooks=False, pa
             f.write(fvbadge.header())                          # the mode badges (Task 9)
         cs_src = fvcs.source()                                 # the call sign table (caller ID step d): the
         cs_text, cs_t, cs_sha = fvcs.header(cs_src)            # fixture unless FV_CS_CSV names the download
+        nx_src = fvcs.nx_source()                              # and the NXDN one: the NXDN fixture unless
+        nx_text, nx_t, nx_sha = fvcs.nx_header(nx_src)         # FV_NXDN_CSV names the download (or 'none')
         with open(os.path.join(gen, "fv_cs_data.h"), "w") as f:
-            f.write(cs_text)
+            f.write(cs_text + nx_text)
         print(f"armbuild: call sign table {os.path.basename(cs_src)} sha256 {cs_sha[:16]}: "
               f"{cs_t['stats']['count']} call signs, {cs_t['stats']['bytes']} bytes")
+        print(f"armbuild: NXDN call sign table {os.path.basename(nx_src)} sha256 {nx_sha[:16]}: "
+              f"{nx_t['stats']['count']} call signs, {nx_t['stats']['bytes']} bytes")
         cflags = CFLAGS + ["-I", gen]
         origs = os.path.join(tmp, "orig.s")
         with open(origs, "w") as f:

@@ -16,12 +16,14 @@ the string "TH-D74 Firmware Updater". TH-D74 emulator chapter 30 decoded all of 
 
 This tool swaps the DSP segment (DATA 00E0, flash 0xE00000) for a new 1 MiB image (tools/fvseg.py, or 'stock' to keep
 Kenwood's) and, with --fw, the FIRMWARE segment (ARM program, flash 0x200000) for a new 0x280000-byte one built by
-tools/armpatch.py. It recomputes the changed segments' CB / CA, FC, the check-byte record and its CB / CA,
+tools/armpatch.py, and with --img the IMAGE DATA segment (picture bank, flash 0x600000) for a new 0x60000-byte one
+in which only the power-on splash, picture 592, differs (tools/fvlogo.py, docs/BOOTLOGO.md). It recomputes the
+changed segments' CB / CA, FC, the check-byte record and its CB / CA,
 re-encrypts with the same key stream (same length: every line keeps its length) and writes a copy of the updater with
 the resource replaced in place. It then decodes the copy again and checks every segment: the DSP (and with --fw the
-FIRMWARE) must equal the new image, everything else must be unchanged.
+FIRMWARE, with --img the IMAGE DATA) must equal the new image, everything else must be unchanged.
 
-    fvupdater.py [--rx-only] [--fw FW.bin --manifest M.json] STOCK.exe SEG2.bin|stock OUT.exe
+    fvupdater.py [--rx-only] [--fw FW.bin --manifest M.json] [--img SEG1.bin] STOCK.exe SEG2.bin|stock OUT.exe
 
 Guards (nothing is written unless all pass):
 * every segment of the copy has the same address, sizes and id as the stock one, and all addresses are at or above
@@ -34,8 +36,13 @@ Guards (nothing is written unless all pass):
 * --fw: the stock FIRMWARE must follow CA / CB = word sum (banner in CB); the new FIRMWARE must equal the manifest
   (tools/armpatch.py) applied to the stock one, and check_diff must pass; its CA / CB and FC are recomputed. The
   banner records (own segment, non-standard checksums) are never rewritten;
+* --img: the stock IMAGE DATA must follow CB = CA = word sum; the new one must be exactly as long as the stock
+  segment, must pass tools/fvlogo.py's verify (header, both tables, every picture a complete 8-bit PNG with
+  correct CRCs and an inflatable IDAT, 0xFF slot padding, erased tail), must have the same table words, and may
+  differ from the stock segment only inside picture 592's slot - the diff is one picture wide (BOOTLOGO section 4);
+  its picture 592 must keep the stock width and height. Its CB / CA and FC are recomputed;
 * only the DSP data records, the check-byte record, their CB / CA and #FC change (with --fw also the FIRMWARE data
-  records and its CB / CA); the exe changes nowhere else;
+  records and its CB / CA, with --img the IMAGE DATA records and its CB / CA); the exe changes nowhere else;
 * the copy decodes back to exactly the intended segments, and FC, the check-byte record and the DSP and check-byte
   CB / CA, recomputed only from the decoded copy, follow the check formulas;
 * OUT is none of the input files (the manifest's blob files included); an old OUT is removed first, and OUT is
@@ -53,6 +60,7 @@ import sys
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import fvseg  # noqa: E402
+import fvlogo  # noqa: E402
 import armfw  # noqa: E402
 import armpatch  # noqa: E402
 from armpatch import same_file  # noqa: E402
@@ -65,6 +73,7 @@ BANNER_SA = FW_SA + armfw.BANNER_OFF
 CHK_SA = FW_SA + armfw.CHECK_OFF
 FLASH_FIRST = 0x60200000     # lowest address an update may write (0x60000000 + flash offset 0x200000)
 MODULE_WINDOW = (0xC2025AA0, 0xC209FFE0)
+SPLASH = fvlogo.SPLASH       # picture 592, the power-on splash: the one picture --img may change
 
 
 def fail(msg):
@@ -103,6 +112,50 @@ def dsp_diff(stock, new):
         if not (fvseg.is_stub(addr, n) or MODULE_WINDOW[0] <= addr and addr + n <= MODULE_WINDOW[1]):
             fail(f"DSP change at 0x{addr:08X}+0x{n:X} is neither a stub nor in the module window")
     return out
+
+
+def via_fvlogo(fn, *args):
+    """Call a tools/fvlogo.py function; its refusals become ours."""
+    try:
+        return fn(*args)
+    except SystemExit as e:
+        msg = str(e)
+        fail(msg[len("fvlogo: "):] if msg.startswith("fvlogo: ") else msg)
+
+
+def img_sound(data, what):
+    """The bank must parse and pass everything tools/fvlogo.py verify checks; returns the parsed bank."""
+    b = via_fvlogo(fvlogo.Bank, bytes(data), 0, what)
+    bad = via_fvlogo(fvlogo.problems, b)
+    if bad:
+        fail(f"{what} is not a valid bank (fvlogo verify): {'; '.join(bad[:3])}"
+             f"{f' (+{len(bad) - 3} more)' if len(bad) > 3 else ''}")
+    return b
+
+
+def img_diff(stock, new):
+    """Check a new IMAGE DATA segment against the stock one; return (slot start, slot end, bytes changed).
+
+    The new segment must be a sound bank by tools/fvlogo.py's own verify, the same length, and differ from the
+    stock one only inside picture 592's slot. Every offset in the bank is absolute, so a change anywhere else (a
+    table word, another picture, the palettes, the erased tail) would mean something moved: refused."""
+    if len(new) != len(stock):
+        fail(f"the IMAGE DATA file is {len(new)} bytes; the stock segment is {len(stock)}")
+    sb = via_fvlogo(fvlogo.Bank, bytes(stock), 0, "the stock IMAGE DATA")
+    nb = img_sound(new, "the new IMAGE DATA")
+    si, ni = via_fvlogo(sb.info, SPLASH), via_fvlogo(nb.info, SPLASH)
+    if (sb.used, sb.one, sb.itab, sb.ptab, sb.images, sb.palettes) != \
+            (nb.used, nb.one, nb.itab, nb.ptab, nb.images, nb.palettes):
+        fail("the new IMAGE DATA's header words or tables differ from the stock ones")
+    off, end = sb.slot(SPLASH)
+    diff = [i for i in range(len(new)) if new[i] != stock[i]] if new != stock else []
+    if diff and (diff[0] < off or diff[-1] >= end):
+        out = [i for i in diff if not off <= i < end]
+        fail(f"the new IMAGE DATA differs from the stock outside picture {SPLASH}'s slot "
+             f"0x{off:05X}-0x{end:05X} (first at 0x{out[0]:05X}, {len(out)} bytes)")
+    if (ni["w"], ni["h"]) != (si["w"], si["h"]):
+        fail(f"picture {SPLASH} is {ni['w']}x{ni['h']}; the stock one is {si['w']}x{si['h']}")
+    return off, end, len(diff)
 
 
 def resource(exe):
@@ -195,6 +248,8 @@ def main():
     ap.add_argument("stock")
     ap.add_argument("--fw", help="new FIRMWARE segment (0x280000 bytes); needs --manifest")
     ap.add_argument("--manifest", help="ARM patch manifest the new FIRMWARE must be built from")
+    ap.add_argument("--img", help="new IMAGE DATA segment (0x60000 bytes; only picture 592, the power-on splash, "
+                                  "may differ from stock - tools/fvlogo.py replace)")
     ap.add_argument("seg2", help="new DSP segment 2 file, or 'stock' to keep Kenwood's")
     ap.add_argument("out")
     args = ap.parse_args()
@@ -203,7 +258,7 @@ def main():
     # else, so a refused run leaves no OUT
     if not args.out:
         fail("empty out path")
-    inputs = [args.stock] + [x for x in (args.fw, args.manifest) if x is not None]
+    inputs = [args.stock] + [x for x in (args.fw, args.manifest, args.img) if x is not None]
     if args.seg2 != "stock":
         inputs.append(args.seg2)
     if args.manifest:
@@ -216,7 +271,7 @@ def main():
             os.remove(args.out)
         except OSError as e:
             fail(f"cannot remove the old {args.out}: {e}")
-    for name in ("stock", "seg2", "fw", "manifest"):
+    for name in ("stock", "seg2", "fw", "manifest", "img"):
         v = getattr(args, name)
         if v is not None and not v:
             fail(f"empty {name} path")
@@ -239,6 +294,12 @@ def main():
         if len(newfw) != armfw.FW_LEN:
             fail("the FIRMWARE file must be exactly 0x280000 bytes")
         m = via_armpatch(armpatch.load, args.manifest)
+    newimg = None
+    if args.img is not None:
+        newimg = read_input(args.img, "IMAGE DATA file")
+        if len(newimg) != fvlogo.SEG_LEN:
+            fail(f"the IMAGE DATA file must be exactly 0x{fvlogo.SEG_LEN:X} bytes, not 0x{len(newimg):X}")
+        img_sound(newimg, "the new IMAGE DATA")                 # before the slow decode; again against stock below
 
     exe = bytearray(exe0)
     try:
@@ -276,6 +337,19 @@ def main():
         fail("stock FC is not CB(FIRMWARE) + CA(IMAGE) + CA(DSP)")
     if bytes(stock[CHK_SA][:2]) != struct.pack("<H", fc0):
         fail("stock check-byte record is not FC")
+    img_cl = int(img_seg["hdr"]["CL"], 16)
+    img0 = sum16(stock[IMG_SA], img_cl)
+    if args.img is not None and (img0 != int(img_seg["hdr"]["CA"], 16) or img0 != int(img_seg["hdr"]["CB"], 16)):
+        fail("stock IMAGE DATA CB/CA is not the word sum")
+    # V1.11 says DL = 0x58000 for IMAGE DATA, but its records cover the whole 0x60000 (CL = EL), which is the
+    # bank's own size: every byte of a new bank has a record to travel in.
+    if args.img is not None and (img_cl != fvlogo.SEG_LEN or len(stock[IMG_SA]) != fvlogo.SEG_LEN):
+        fail(f"the stock IMAGE DATA records do not cover exactly 0x{fvlogo.SEG_LEN:X} bytes")
+    if args.img is None:
+        newimg = bytes(stock[IMG_SA])
+        img_change = None
+    else:
+        img_change = img_diff(bytes(stock[IMG_SA]), newimg)
     banner = bytes(stock[BANNER_SA][:armfw.BANNER_LEN])
     if armfw.sums(bytes(stock[FW_SA]), banner) != (int(fw["hdr"]["CA"], 16), int(fw["hdr"]["CB"], 16)):
         fail("stock FIRMWARE CA / CB do not follow the word-sum rule (banner in CB)")
@@ -328,7 +402,14 @@ def main():
         set_hdr(fw, "CA", f"0x{fw_ca:04X}")
         set_hdr(fw, "CB", f"0x{fw_cb:04X}")
 
-    fc = (fw_cb + int(img_seg["hdr"]["CA"], 16) + dsp_sum) & 0xFFFF
+    img_ca = int(img_seg["hdr"]["CA"], 16)
+    if args.img is not None:
+        put_records(img_seg, newimg)
+        img_ca = sum16(newimg, img_cl)
+        set_hdr(img_seg, "CB", f"0x{img_ca:04X}")
+        set_hdr(img_seg, "CA", f"0x{img_ca:04X}")
+
+    fc = (fw_cb + img_ca + dsp_sum) & 0xFFFF
     for i, p in enumerate(plains):
         if p.startswith(b"#FC="):
             plains[i] = f"#FC=0x{fc:04X}".encode()
@@ -345,9 +426,12 @@ def main():
     allowed |= {dsp["hidx"]["CB"], dsp["hidx"]["CA"], chk["hidx"]["CB"], chk["hidx"]["CA"]}
     if args.fw is not None:
         allowed |= set(fw["data"]) | {fw["hidx"]["CA"], fw["hidx"]["CB"]}
+    if args.img is not None:
+        allowed |= set(img_seg["data"]) | {img_seg["hidx"]["CA"], img_seg["hidx"]["CB"]}
     for i, (_, _, p) in enumerate(tokens):
         if plains[i] != p and i not in allowed:
-            fail(f"token {i} would change and is not a DSP / check-byte (with --fw: FIRMWARE) record or header")
+            fail(f"token {i} would change and is not a DSP / check-byte (with --fw: FIRMWARE, with --img: IMAGE "
+                 f"DATA) record or header")
 
     for start, s in encode(tokens, plains):
         exe[r0 + start:r0 + start + len(s)] = s.encode("ascii")
@@ -365,12 +449,12 @@ def main():
         for k in ("DL", "CL", "EL", "ET", "DU", "DC"):
             if s["hdr"].get(k) != by_sa[sa]["hdr"].get(k):
                 fail(f"segment 0x{sa:08X} header {k} changed")
-        got = image(t2, s, strict=sa in (DSP_SA, FW_SA))
-        want = {DSP_SA: new, CHK_SA: fcb, FW_SA: newfw}.get(sa, stock[sa])
+        got = image(t2, s, strict=sa in (DSP_SA, FW_SA) or (sa == IMG_SA and args.img is not None))
+        want = {DSP_SA: new, CHK_SA: fcb, FW_SA: newfw, IMG_SA: newimg}.get(sa, stock[sa])
         if bytes(got[:len(want)]) != bytes(want):
             fail(f"segment 0x{sa:08X} does not decode to the intended bytes")
         fresh = sa == CHK_SA or (sa == DSP_SA and new != bytes(stock[DSP_SA])) or \
-            (sa == FW_SA and args.fw is not None)
+            (sa == FW_SA and args.fw is not None) or (sa == IMG_SA and newimg != bytes(stock[IMG_SA]))
         lines.append(f"0x{sa:08X} ET={s['hdr']['ET']:>2} CB={s['hdr']['CB']} CA={s['hdr']['CA']} ok"
                      f"{' (new)' if fresh else ' (stock, unchanged)'}")
     if args.fw is not None and (int(s2[FW_SA]["hdr"]["CA"], 16), int(s2[FW_SA]["hdr"]["CB"], 16)) != \
@@ -390,6 +474,12 @@ def main():
     dsp2 = sum16(image(t2, s2[DSP_SA]), hv(DSP_SA, "CL"))
     if hv(DSP_SA, "CA") != dsp2 or hv(DSP_SA, "CB") != dsp2:
         fail("the copy's DSP CA / CB are not its word sum")
+    if args.img is not None:
+        img2 = image(t2, s2[IMG_SA])
+        if bytes(img2) != newimg or hv(IMG_SA, "CA") != sum16(img2, hv(IMG_SA, "CL")) or \
+                hv(IMG_SA, "CB") != hv(IMG_SA, "CA"):
+            fail("the copy's IMAGE DATA CA / CB are not its word sum")
+        img_diff(bytes(stock[IMG_SA]), bytes(img2))            # the decoded copy, checked again from scratch
     chk2 = sum16(struct.pack("<H", fc2), 0x10000)
     if hv(CHK_SA, "CA") != chk2 or hv(CHK_SA, "CB") != chk2:
         fail("the copy's check-byte CA / CB are not the word sum of its FC")
@@ -401,6 +491,10 @@ def main():
     print("\n".join(lines))
     print(f"DSP changes: {len(changes)} runs, {sum(n for _, n in changes)} bytes; transmit stubs "
           f"{'FRANK' if tx else 'stock'}")
+    if img_change is not None:
+        off, end, n = img_change
+        print(f"IMAGE DATA: picture {SPLASH} (slot 0x{off:05X}-0x{end:05X}), {n} bytes changed, nothing outside "
+              f"the slot; sum 0x{img_ca:04X} (stock 0x{img0:04X})")
     print(f"FC 0x{fc:04X} (stock 0x{fc0:04X}), DSP sum 0x{dsp_sum:04X}; wrote {args.out}")
 
 if __name__ == "__main__":

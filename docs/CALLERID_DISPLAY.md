@@ -300,7 +300,8 @@ CWRX image and gated in the emulator on both backgrounds; not flashed.
   `fv_badge_elem_shown()` gate, and `recent` is the badge's `d.recent`.
 * **What shows:** the country of the call in `fvp_pub.recent_mode` when that is DMR or P25 and `fv_stat.last_mode`
   agrees. It is a 16 x 11 flag at (81, 20), or the ISO alpha-2 code at (82, 22) in ink picked from the background
-  the erase left. NXDN, YSF, M17, D-STAR, ids outside the scheme and unallocated MCCs draw nothing.
+  the erase left. NXDN, YSF, M17, D-STAR, ids outside the scheme and unallocated MCCs draw nothing. (Since
+  2026-12-22 NXDN draws the country RadioID's NXDN registry gives: §9.)
 * **When it clears:** with the badge's recency window, ten radio seconds after the last frame, or at once on a
   channel step. The tick force-offs element 43, which is the stock erase.
 * **Menu 620:** while the squelch byte is 7 or 8, H1 hands the draw to stock and the tick posts nothing. If 620 is
@@ -339,7 +340,7 @@ CWRX image and gated in the emulator on both backgrounds; not flashed.
 * **DSP:** `fv__start` / `fv__csign` in `dsp/hook/fv_hook.c`. For DMR and P25 the header waits for the ARM's answer
   for that id, at most `FV_CS_WAIT` (0.2 s), with the voice held in the speaker FIFO, then MY = the call sign
   (space-padded to 8, `src/fv_dstar.h`), or the number when the table has none, when the answer did not come, or
-  when there is no block (an older ARM patch). NXDN, YSF, M17 and D-STAR never look. While it waits, `fv_stat`'s
+  when there is no block (an older ARM patch). NXDN (until §9), YSF, M17 and D-STAR never look. While it waits, `fv_stat`'s
   `pres_state` reads **5** (D's own states are 0-4), so `FK C` and the gates can see the wait. The message line keeps the full
   number. Cost: FVDDR **2,417 -> 1,865** bytes free in the CW receiver build, **3,197 -> 2,645** in the plain one.
 * **Not changed:** the flag (step c), the badge, the picker, transmit, the TX-release path, `fv_rt`, `fv_stat`
@@ -365,3 +366,26 @@ time; all 55 checks pass):
 **Gates:** `tests/cs_test.c` (the radio's C over every id of the range, torn mixtures, the tick, MY in a real
 header; run against the fixture table and, when the download is present, the real one), `tests/test_fvcs.py`, and
 `tests/emu/b_cid3d.py`. Crops are `docs/journey/img/cid3d_*_x4.png`.
+
+## 9. Built: NXDN call signs and countries, 2026-12-22
+
+**An NXDN caller's call sign is in MY and its country is in the flag box, both from a second table: RadioID's NXDN
+registry.** `[built]`: in the CWRX image and gated in the emulator on both backgrounds; not flashed. Format, size,
+source and the room arithmetic are in `docs/CALLERID.md` §6.2.
+
+* **ARM:** `fv_csign.c` gains `fv_nx_lookup` and `fv_nx_country` over `fv_nx_*` (shared page search and decode with
+  the DMR table), and `fv_cs_tick` answers for NXDN too. `fv_flag.c`'s `fv_flag_country(FVP_NXDN, id)` returns
+  `fv_nx_country(id)` (an out-of-range number is refused), and `fv_flag_decide` accepts NXDN.
+* **The block's id is a key** (`fvs_csb_key`, `src/fv_csb.h`): NXDN answers carry bit 24 (`FVS_CSB_NXDN`), so an
+  NXDN unit and a P25 unit with the same number never take each other's answer. No layout change.
+* **DSP:** `fv__start` waits for NXDN as for DMR/P25, under the key. Cost 32 bytes of FVDDR in both builds.
+
+**Measured in the emulator** (`tests/emu/b_cid3n.py`, CW receiver image with `tests/data/nxdn_fixture.csv`, DSP at
+0.173 x real time; 51 checks, all pass): the stock call screen reads **`N0NXA   /NXDN`** for NXDN 12346, `N0NXB` for
+12347 and `N0NXC` for 12348, and `12345` for an id not in the table, on Black and White (12346, 12347). After the
+call the box showed the US flag (12346), the German flag (12347) and the letters `GB` (12348); nothing for 12345.
+P25 12346 kept its number and was answered under the bare id, none found: the NXDN registry did not leak into P25.
+The wait (`pres_state` 5) was never seen at a 0.5 s poll: the ARM had answered before the header was due.
+`cs_pub` ended at 7 answers, 5 found. Crops are `docs/journey/img/cid3n_*_x4*.png`. `b_cid3d.py`'s NXDN row now
+expects one answer under the NXDN key, none found, for 12345.
+

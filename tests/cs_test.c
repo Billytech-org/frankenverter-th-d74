@@ -2,15 +2,18 @@
  * files that run on the radio: arm/patch/fv_csign.c (the lookup, the writer and the 5 ms tick) and src/fv_csb.h
  * (the reader the DSP runs), and src/fv_dstar.h for what MY then looks like in the header.
  *
- *   build/cs_test EXPECT.txt      EXPECT: tools/fvcs.py --dump of the same CSV the table was generated from
+ *   build/cs_test EXPECT.txt [EXPECT_NX.txt]   EXPECT: tools/fvcs.py --dump of the same CSV the table was generated
+ *                                              from; EXPECT_NX: --dump-nx of the NXDN CSV (id call country)
  *
  * WHAT IT HUNTS:
  *   - a wrong call sign: every record of the table, both neighbours of every record, every id of the covered range
  *     that is not in the table, and the range's edges and beyond (BASE - 1, END, 0, 2^24 - 1, 2^32 - 1);
  *   - a torn or stale answer presented as a call sign: the block read part-way through a publish, every mixture of
  *     an old and a new answer field by field, an odd seq, a wrong id, a missing magic;
- *   - an answer for the wrong calls: NXDN / YSF / M17 / D-STAR / none must not publish, id 0 must not, and the same
- *     id must not be re-published every 5 ms;
+ *   - an answer for the wrong calls: YSF / M17 / D-STAR / none must not publish, id 0 must not, and the same
+ *     id must not be re-published every 5 ms; NXDN publishes under its own key (fvs_csb_key), from the NXDN table;
+ *   - the NXDN table (2026-12-22): every record's call sign and country, every id of 0..65535 not in it, beyond;
+ *     an NXDN answer is never one for the DMR / P25 id with the same number, nor the other way round;
  *   - MY in the header: the call sign space-padded to 8, the number kept when the table has none, a valid CRC.
  * SPDX-License-Identifier: LicenseRef-BICAT-Proprietary  (c) 2026 Billy G. Alexander */
 #include <stdio.h>
@@ -77,7 +80,7 @@ int main(int argc, char **argv)
     FILE *f;
     uint32_t id, n = 0;
     char call[16], out[8], my[9];
-    if (argc != 2 || !(f = fopen(argv[1], "r"))) { printf("usage: cs_test EXPECT.txt\n"); return 2; }
+    if (argc < 2 || argc > 3 || !(f = fopen(argv[1], "r"))) { printf("usage: cs_test EXPECT.txt [EXPECT_NX.txt]\n"); return 2; }
     want_of = calloc(SPAN, 8);
     while (fscanf(f, "%u %15s", &id, call) == 2) {
         CHECK(id >= FV_CS_BASE && id < FV_CS_END && strlen(call) <= 6, "expect line %u %s", (unsigned)id, call);
@@ -172,9 +175,9 @@ int main(int argc, char **argv)
 
     /* 4. the tick: which calls publish, and only once an id */
     static const struct { uint32_t mode; int pub; } md[] = {
-        { 0, 0 }, { FVP_DMR, 1 }, { FVP_P25, 1 }, { FVP_NXDN, 0 }, { FVP_YSF, 0 }, { FVP_M17, 0 }, { FVP_DSTAR, 0 } };
+        { 0, 0 }, { FVP_DMR, 1 }, { FVP_P25, 1 }, { FVP_NXDN, 1 }, { FVP_YSF, 0 }, { FVP_M17, 0 }, { FVP_DSTAR, 0 } };
     for (unsigned i = 0; i < sizeof md / sizeof md[0]; i++) {
-        uint32_t p0 = fv_astat.cs_pub, nid = 3112000u + i;
+        uint32_t p0 = fv_astat.cs_pub, nid = md[i].mode == FVP_NXDN ? 12000u + i : 3112000u + i;
         fv_cs_t_stat[FV_LAST_MODE_W] = md[i].mode;
         fv_cs_t_stat[FV_SRC_W] = nid;
         fv_cs_tick();
@@ -183,7 +186,9 @@ int main(int argc, char **argv)
         p0 = fv_astat.cs_pub;
         fv_cs_tick(); fv_cs_tick();
         CHECK(fv_astat.cs_pub == p0, "mode %u: the same id is not re-published", (unsigned)md[i].mode);
-        if (md[i].pub) CHECK(fv_csb.id == nid && !(fv_csb.seq & 1), "mode %u: the block answers %u", (unsigned)md[i].mode, (unsigned)nid);
+        if (md[i].pub) CHECK(fv_csb.id == fvs_csb_key(md[i].mode == FVP_NXDN, nid) && !(fv_csb.seq & 1),
+                             "mode %u: the block answers %u (key %#x)", (unsigned)md[i].mode, (unsigned)nid,
+                             (unsigned)fv_csb.id);
     }
     fv_cs_t_stat[FV_LAST_MODE_W] = FVP_DMR;
     fv_cs_t_stat[FV_SRC_W] = 0;
@@ -215,8 +220,92 @@ int main(int argc, char **argv)
             CHECK(d.hdr[39] == (uint8_t)c && d.hdr[40] == (uint8_t)(c >> 8), "header CRC for %u", (unsigned)ids[i]);
         }
     }
-    printf("cs_test: %d checks, %d failed (%u call signs, ids %u..%u)\n", checks, fails, (unsigned)FV_CS_N,
-           (unsigned)FV_CS_BASE, (unsigned)FV_CS_END - 1);
+    /* 6. the NXDN table (docs/CALLERID.md section 6.2): every id of the 16-bit space and a margin beyond it */
+    uint32_t nx_n = 0;
+    if (argc == 3) {
+        static char nx_want[65536][8];
+        static uint8_t nx_cc[65536];
+        unsigned cc;
+        if (!(f = fopen(argv[2], "r"))) { printf("cs_test: cannot open %s\n", argv[2]); return 2; }
+        while (fscanf(f, "%u %15s %u", &id, call, &cc) == 3) {
+            CHECK(id < 65536 && strlen(call) <= 6 && cc < 255, "nx expect line %u %s %u", (unsigned)id, call, cc);
+            if (id < 65536) { memcpy(nx_want[id], call, strlen(call)); nx_cc[id] = (uint8_t)cc; }
+            nx_n++;
+        }
+        fclose(f);
+        CHECK(nx_n == FV_NX_N, "the NXDN expect file has %u records, the table %u", (unsigned)nx_n, (unsigned)FV_NX_N);
+        uint32_t nfound = 0, nbad = 0, nxa = 0, nxb = 0;
+        for (id = 0; id < 65536 + 300; id++) {
+            int r = fv_nx_lookup(id, out), c = fv_nx_country(id);
+            char got[9] = { 0 }, w[9] = { 0 };
+            memcpy(got, out, 8);
+            if (id < 65536) memcpy(w, nx_want[id], 8);
+            nfound += (uint32_t)r;
+            if (r != (w[0] != 0) || strncmp(got, w, 8) || c != (id < 65536 ? nx_cc[id] : 0)
+                || (r == 0 && memcmp(out, "\0\0\0\0\0\0\0\0", 8))) {
+                if (nbad++ < 10) CHECK(0, "nx lookup %u: got %d '%s' cc %d, want '%s' cc %d", (unsigned)id, r, got, c, w,
+                                       id < 65536 ? nx_cc[id] : 0);
+            }
+            if (id < 65536 && w[0] && !nxa) nxa = id;
+            if (id < 65536 && !w[0] && id && !nxb) nxb = id;
+        }
+        CHECK(nbad == 0, "%u NXDN ids looked up wrong", (unsigned)nbad);
+        CHECK(nfound == FV_NX_N, "%u NXDN ids found, the table holds %u", (unsigned)nfound, (unsigned)FV_NX_N);
+        static const uint32_t nedge[] = { 65536, 65749, 65750, 0x1000000u, 0xFFFFFFFFu, 0x80000000u };
+        for (unsigned i = 0; i < sizeof nedge / sizeof nedge[0]; i++)
+            CHECK(fv_nx_lookup(nedge[i], out) == 0 && fv_nx_country(nedge[i]) == 0, "NXDN id %u outside the table found",
+                  (unsigned)nedge[i]);
+        /* the answer for an NXDN caller: under its key, the call sign in MY; never taken for the bare number */
+        if (nxa) {
+            uint32_t k = fvs_csb_key(1, nxa), p1 = fv_astat.cs_pub;
+            fv_cs_publish(k);
+            struct fvs_csb_snap s = live();
+            char m[9], w8[9] = { 0 };
+            CHECK(fv_astat.cs_pub == p1 + 0x10001u, "NXDN %u: one answer, found", (unsigned)nxa);
+            my_of(nxa, m);
+            CHECK(take_into(m, nxa, &s) == 0, "the NXDN answer for %u is not the DMR / P25 answer for %u",
+                  (unsigned)nxa, (unsigned)nxa);
+            my_of(nxa, m);
+            CHECK(take_into(m, k, &s) == 1, "the NXDN answer for %u is taken under its key", (unsigned)nxa);
+            memcpy(w8, nx_want[nxa], 8);
+            CHECK(!strncmp(m, w8, 8), "NXDN MY for %u: '%.8s', want '%s'", (unsigned)nxa, m, w8);
+            /* and the DMR table is not consulted for an NXDN key, nor the NXDN table for a DMR id */
+            fv_cs_publish(a);
+            s = live();
+            my_of(a, m);
+            CHECK(take_into(m, fvs_csb_key(1, a), &s) == 0, "a DMR answer for %u is not an NXDN one", (unsigned)a);
+            fv_cs_publish(fvs_csb_key(1, a));                  /* NXDN key with a DMR-sized id: nothing found */
+            s = live();
+            CHECK(s.w0 == 0, "NXDN key %#x: no call sign", (unsigned)fvs_csb_key(1, a));
+        }
+        if (nxb) {
+            uint32_t p1 = fv_astat.cs_pub;
+            char m[9];
+            fv_cs_publish(fvs_csb_key(1, nxb));
+            struct fvs_csb_snap s = live();
+            my_of(nxb, m);
+            CHECK(take_into(m, fvs_csb_key(1, nxb), &s) == 1 && !strcmp(m, (snprintf(call, 16, "%u", (unsigned)nxb), call)),
+                  "NXDN %u not in the table keeps the number ('%s')", (unsigned)nxb, m);
+            CHECK(fv_astat.cs_pub == p1 + 1u, "NXDN %u: one answer, none found", (unsigned)nxb);
+        }
+        /* the tick: an NXDN caller is published once under its key */
+        if (nxa) {
+            fv_cs_t_stat[FV_LAST_MODE_W] = FVP_NXDN;
+            fv_cs_t_stat[FV_SRC_W] = nxa;
+            fv_cs_tick();
+            uint32_t p1 = fv_astat.cs_pub;
+            CHECK(fv_csb.id == fvs_csb_key(1, nxa) && !(fv_csb.seq & 1), "tick: NXDN %u answered under its key",
+                  (unsigned)nxa);
+            fv_cs_tick(); fv_cs_tick();
+            CHECK(fv_astat.cs_pub == p1, "tick: NXDN %u not re-published", (unsigned)nxa);
+            fv_cs_t_stat[FV_LAST_MODE_W] = FVP_P25;            /* the same number heard in P25: a new answer */
+            fv_cs_tick();
+            CHECK(fv_csb.id == nxa && fv_astat.cs_pub == p1 + 1u, "tick: P25 %u after NXDN %u is a new answer",
+                  (unsigned)nxa, (unsigned)nxa);
+        }
+    }
+    printf("cs_test: %d checks, %d failed (%u call signs, ids %u..%u; %u NXDN call signs)\n", checks, fails,
+           (unsigned)FV_CS_N, (unsigned)FV_CS_BASE, (unsigned)FV_CS_END - 1, (unsigned)FV_NX_N);
     free(want_of);
     return fails != 0;
 }

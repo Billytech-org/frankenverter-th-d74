@@ -76,8 +76,9 @@ PAD = b"\xff"
 
 
 def fail(msg):
-    print(f"fvlogo: {msg}", file=sys.stderr)
-    raise SystemExit(1)
+    """Exit 1 with the message on stderr.  The message travels in the exception, so a caller that imports this
+    module (tools/fvupdater.py) can catch it and report it as its own refusal."""
+    raise SystemExit(f"fvlogo: {msg}")
 
 
 def sum16(b):
@@ -426,21 +427,19 @@ def cmd_replace(a):
     return 0
 
 
-def cmd_verify(a):
-    bank, _ = load(a.segment, a.flash)
-    bad = 0
+def problems(bank):
+    """Everything `verify` checks, as a list of messages; empty means the bank is sound.  Bank() has already
+    checked the header words and both tables by the time this runs."""
+    bad = []
     for i in range(len(bank.images)):
         off, end = bank.slot(i)
         n = bank.info(i)
         if n["depth"] != 8 or n["colour"] not in (0, 3):
-            print(f"  picture {i}: depth {n['depth']} colour type {n['colour']} - not a shape the stock bank uses")
-            bad += 1
+            bad.append(f"picture {i}: depth {n['depth']} colour type {n['colour']} - not a shape the stock bank uses")
         if (off + n["size"] + 3) // 4 * 4 > end:
-            print(f"  picture {i}: no room for 4-byte alignment padding")
-            bad += 1
+            bad.append(f"picture {i}: no room for 4-byte alignment padding")
         if any(b != 0xFF for b in bank.data[off + n["size"]:end]):
-            print(f"  picture {i}: slot padding is not 0xFF")
-            bad += 1
+            bad.append(f"picture {i}: slot padding is not 0xFF")
         try:
             idat = b""
             p = off + 8
@@ -454,13 +453,19 @@ def cmd_verify(a):
                 p += 12 + ln
             zlib.decompress(idat)
         except Exception as e:                                  # noqa: BLE001 - any failure is a failure
-            print(f"  picture {i}: {e}")
-            bad += 1
+            bad.append(f"picture {i}: {e}")
     if any(b != 0xFF for b in bank.data[bank.used:]):
-        print(f"  the tail past 0x{bank.used:X} is not erased")
-        bad += 1
+        bad.append(f"the tail past 0x{bank.used:X} is not erased")
+    return bad
+
+
+def cmd_verify(a):
+    bank, _ = load(a.segment, a.flash)
+    bad = problems(bank)
+    for msg in bad:
+        print(f"  {msg}")
     print(f"{bank.origin}: {len(bank.images)} pictures, {len(bank.palettes)} palettes, "
-          f"{'OK' if not bad else str(bad) + ' problem(s)'}")
+          f"{'OK' if not bad else str(len(bad)) + ' problem(s)'}")
     print(f"  segment check (16-bit word sum) 0x{sum16(bytes(bank.data)):04X}")
     return 1 if bad else 0
 

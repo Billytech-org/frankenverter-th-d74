@@ -41,9 +41,36 @@
     <li><a href="#st-7">Hotspot sheet</a></li>
     <li><a href="#s-radio">Check (read only)</a></li>
   </ol>
+  <p class="note"><a href="#s-does">What this download does and does not do</a>, before you start.</p>
   <p class="note">Everything you type and every file you pick stays in this tab, in memory. Nothing is uploaded,
   nothing is stored, and closing the tab forgets all of it.</p>
 </nav>
+
+<!-- ================================================================== what the download does (master copy:
+     docs/PUBLIC_VS_PERSONAL.md) -->
+<section id="s-does">
+  <h2>What this download does and does not do</h2>
+  <p>This page installs the public build. Here is what your radio will and will not show, and why.</p>
+  <table class="sheet-t">
+    <tr><th>Feature</th><th>Public download</th><th>Why, and how to get it</th></tr>
+    <tr><td class="mode">Receive and transmit DMR, P25, NXDN, YSF, M17</td><td><strong>Yes</strong>, all five</td><td></td></tr>
+    <tr><td class="mode">AMBE+2 voice (DMR, YSF, NXDN)</td><td><strong>Yes</strong>, included</td><td>We wrote the coder from the patent's published text. US 8,359,197 runs until 2028-05-20 and no patent licence comes with the coder, so using it is your decision.</td></tr>
+    <tr><td class="mode">P25 and M17 voice</td><td><strong>Yes</strong></td><td></td></tr>
+    <tr><td class="mode">Call signs on the call screen, DMR and P25</td><td><strong>No</strong>: you see the id number</td><td>RadioID's terms forbid re-publishing their data, so the download carries none of it. Download your own <code>user.csv</code> from RadioID and build from source.</td></tr>
+    <tr><td class="mode">Call signs, NXDN</td><td><strong>No</strong>: you see the id number</td><td>The same RadioID terms. Build from source with your own <code>nxdn.csv</code>.</td></tr>
+    <tr><td class="mode">Call signs, YSF and M17</td><td><strong>Yes</strong></td><td>The caller's radio sends its call sign in the signal.</td></tr>
+    <tr><td class="mode">Country flag, DMR and P25</td><td><strong>Yes</strong></td><td>The id's first three digits are the country code. No data needed.</td></tr>
+    <tr><td class="mode">Country flag, YSF and M17 (Wires-X rooms too)</td><td><strong>Yes</strong></td><td>Frank reads the call-sign prefix against the ITU's public table of call-sign series.</td></tr>
+    <tr><td class="mode">Country flag, NXDN</td><td><strong>Only with your own RadioID NXDN list</strong></td><td>An NXDN id carries no country. Your list supplies it. If the list gives a call sign without a country, Frank uses the call sign's prefix.</td></tr>
+    <tr><td class="mode">Favourites and talkgroups</td><td><strong>Yes</strong></td><td></td></tr>
+    <tr><td class="mode">Wires-X</td><td><strong>Yes</strong></td><td></td></tr>
+    <tr><td class="mode">Boot picture</td><td><strong>Kenwood's stock picture</strong></td><td>The page patches the firmware and leaves the picture alone. For your own picture, build from source with <code>tools/mkupdaters.sh --splash</code>.</td></tr>
+    <tr><td class="mode">TH-D74 emulator</td><td><strong>Not in this download</strong></td><td>The emulator is a separate project with its own download, not yet published. You bring your own Kenwood updater for it too.</td></tr>
+    <tr><td class="mode">Writing settings to the radio over USB (wizard step 6)</td><td><strong>Chrome or Edge only</strong></td><td>The page talks to the radio through WebSerial, and Firefox and Safari lack it. In those browsers the page makes a settings file you load with Menu 810.</td></tr>
+    <tr><td class="mode">Kenwood code, uploads, a server</td><td><strong>Never</strong></td><td>You supply Kenwood's updater and the page patches it in your browser tab. It uploads nothing, and no server sits behind it.</td></tr>
+    <tr><td class="mode">Licence</td><td><strong>Personal use</strong></td><td>You may build, install and run it on radios you own, and send changes back. You may not share builds, or use it commercially without written permission. You operate under your own licence, call sign and ids. <a href="LICENSE.txt" target="_blank" rel="noopener">The licence</a> has the full text.</td></tr>
+  </table>
+</section>
 
 <!-- ================================================================== STEP 1: your details -->
 <section id="st-1" class="step">
@@ -493,8 +520,9 @@
     <dt>AMBE+2 coder</dt><dd id="pv-ambe2">&hellip;</dd>
     <dt>call-sign table</dt><dd id="pv-cs">&hellip;</dd>
   </dl>
-  <p class="note">The payload carries <strong>no call-sign database</strong>: caller ID shows the caller's DMR id
-  number. Call signs need your own RadioID download and a build from source (see the README).</p>
+  <p class="note">The payload carries <strong>no call-sign database</strong>: caller ID shows the caller's DMR, P25
+  or NXDN id number. Call signs (DMR and P25, and NXDN with its caller's country) need your own RadioID downloads
+  (<code>user.csv</code> and <code>nxdn.csv</code>) and a build from source (see the README).</p>
   <p class="note">Those two hashes are the entire payload, and both are our own compiled code. Check them
   against the published values before you trust this page.</p>
 </section>

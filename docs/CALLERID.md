@@ -319,6 +319,9 @@ Fetched 2026-12-14 from the published pages below. **No part of this table was w
 | "The Digital Voice Amateur's Guide to Country Codes (MCC) & Call Sign Prefixes", N6JET | `https://www.n6jet.com/international-call-letter-prefixes.html` | the country ↔ MCC cross-reference for 238 countries and territories, with **registered DMR ID counts extracted from radioid.net in August 2026** — the population figures this document quotes and the glyph ranking uses |
 | "Mobile Country Codes (MCC) Table: List by Country" | `https://mcc-mnc-lookup.com/mcc/` | ITU-sourced MCC → country, and the **ISO 3166-1 alpha-2** code for each (in the per-country links) |
 
+The call-sign prefix table for YSF and M17 (2026-12-23) has its own sources, the ITU's Appendix 42 table first:
+§6.3.
+
 Totals from the N6JET counts: **307,840** registered IDs; the United States holds 131,825 of them (42.8 %),
 and the top 30 countries hold 92.2 %.
 
@@ -424,3 +427,134 @@ prints the source and its hash (`armbuild: call sign table ...`).
 > or indirectly from this data without written permission."* Its Terms (`/terms_and_conditions_policy`) put data
 > exports under the API and Data Use Policy. **An image carrying a table is therefore for its builder's own radio
 > only: never share one.** The code and the generator carry no data and are unaffected.
+---
+
+## 6.2 Built: NXDN call signs and countries (2026-12-22) `[built]`
+
+**Why a second table.** A report from the air, 2026-12-22: an NXDN call on TG65000 showed `XXXXX /NXDN` on the radio while
+the hotspot showed the caller's call sign and a US flag. NXDN unit ids are 16-bit and are **a separate registry**:
+RadioID publishes them as `https://radioid.net/static/nxdn.csv` (same columns as `user.csv`: `RADIO_ID, CALLSIGN,
+FIRST_NAME, LAST_NAME, CITY, STATE, COUNTRY`). An NXDN id and the same number as a DMR/P25 id are different people, and an NXDN id
+carries no MCC, so neither §4's arithmetic nor §6.1's table can answer for it.
+
+**The download measured** (the owner's own download of 2026-12-22, into the gitignored `build/cid/raw/nxdn.csv`;
+never committed or distributed): **20,849 records**, ids 2..65535, no duplicates, 127 country names
+(United States 9,005, United Kingdom 1,394, Italy 928, ...). 16 call signs are 7 characters (`VK2Fxxx`-style
+Australian foundation calls, ...) and do not fit six base-37 characters in four bytes: those ids keep
+their number, as in §6.1. 14 records name a place with no MCC in `tools/fvflag.py` (Reunion 12, Bonaire 1,
+Martinique 1): call sign yes, flag no.
+
+**Room.** The ARM code space runs from `0xC016E000` to the tail canary at `0xC027FF00`: **1,122,048 bytes**. With a
+full DMR table the WX2 build used `0x6D0AC` = 446,636 of them, leaving **675,412**. A direct-indexed NXDN table
+(65,536 x 4 bytes of call sign + 1 of country = 327,680 bytes) would fit, but the paged one costs 38 % of that:
+
+**Format** (`tools/fvcs.py`, the docstring is the reference): §6.1's pages of 250 ids, over 0..65535 (263 pages; the
+last also spans 65536..65749, which is never looked up), and **one more byte a record, the country**:
+`fv_nx_dir[264]` (uint32), `fv_nx_lo[N]`, `fv_nx_call[N][4]` (base-37 in base 255), `fv_nx_cc[N]` = 1 + the index
+into `fv_flag_data.h`'s `fv_cc_iso`, 0 = none. Still **no 0xFF byte** anywhere (low bytes <= 249, call bytes <= 254,
+country <= 225), so armbuild's local-RAM lint cannot fire on it at any alignment. **Size with the download: 126,054
+bytes** (directory 1,056 + 20,833 x 6). Code: about 200 bytes (`fv_nx_lookup`, `fv_nx_country`, the shared page
+search and decode). An image with both full tables then leaves about 549 KB of the code space free.
+
+**The flag.** The country is taken from RadioID's own `COUNTRY` column rather than derived from the call-sign prefix:
+it is exact, costs one byte a record, and needs no ITU prefix table. `tools/fvflag.py` `RADIOID_COUNTRY` maps every
+name in the list to its ISO 3166-1 alpha-2 code, and `country_number()` turns that into the same numbering
+`fv_flag_data.h` uses, so `arm/patch/fv_flag.c` draws an NXDN caller's country with the code it already has:
+`fv_flag_country(FVP_NXDN, id)` = `fv_nx_country(id)` (in `fv_csign.c`). An NXDN id not in the table draws nothing.
+
+**How the NXDN id reaches the lookup.** Exactly the DMR path. The DSP decodes the unit id from the SACCH
+(`franken/dv_nxdn.h`) into `E.heard[DV_MODE_NXDN].src`, and its idle work copies the last call's `src` and
+`last_mode` into `fv_stat`. The ARM's 5 ms tick (`fv_cs_tick`) now answers for `last_mode` NXDN as well as DMR/P25.
+The one new rule is the **key**: the answer block's `id` is `fvs_csb_key(nxdn, id)` (`src/fv_csb.h`) - the bare id
+for DMR/P25, the unit id with bit 24 (`FVS_CSB_NXDN`) set for NXDN - so an NXDN answer is never taken for a P25 call
+from the same number. The DSP's `fv__start` waits for the answer for that key (the same 0.2 s `FV_CS_WAIT`, voice
+held in the speaker FIFO) and puts the call sign in MY; the stock screen draws `N0NXA   /NXDN`. DSP cost: **32 bytes
+of FVDDR** in both builds (CW receiver 1,081 -> 1,049 free, plain 3,861 -> 3,829).
+
+**Where the data comes from.** As §6.1: the user's own download. `tools/mkupdaters.sh` sets `FV_NXDN_CSV` to
+`build/cid/raw/nxdn.csv` (your own download) and stops if it is missing (`--no-callsigns` builds both tables empty instead); every
+other build uses the synthetic `tests/data/nxdn_fixture.csv` (N0... calls only); `make web-payload` builds with
+`FV_NXDN_CSV=none` and `tools/webrecord.py` refuses a payload whose NXDN directory is not empty. The licence note of
+§6.1 applies unchanged: RadioID's dump terms cover `nxdn.csv` too, so an image with it is for its builder's own radio only: never share one.
+
+**Gates:** `tests/test_fvcs.py` (`NxdnFixture`, and `NxdnReal` over every record of the download), `tests/cs_test.c`
+(every id 0..65835 against `--dump-nx`, the country of each, the key separation both ways, the tick),
+`tests/flag_test.c` (NXDN countries, an out-of-range country number refused) and `tests/emu/b_cid3n.py`.
+
+---
+
+## 6.3 Built: the country from the call-sign prefix, for YSF and M17 (2026-12-23) `[built]`
+
+**Why.** YSF and M17 calls (and Wires-X room traffic, which is YSF) carry the caller's call sign in the signal, so
+the call screen already shows `N0DEF   /YSF`, but they carry no id number, so §4's arithmetic has nothing to work on
+and the flag box stayed blank. A call sign says where it was issued by its prefix, and the prefixes are allocated by
+the ITU. That needs no RadioID data, so it works in the public build too.
+
+**The source.** The ITU's own *Table of International Call Sign Series (Appendix 42 to the Radio Regulations)*,
+`https://www.itu.int/gladapp/Allocation/CallSigns`, the table framed by
+`https://www.itu.int/en/ITU-R/terrestrial/fmd/Pages/call_sign_series.aspx`. Fetched 2026-12-23 (as markdown; sha256 of the markdown `11f5c64d0587022854eae68cf556a5b81cb178906345b427981ee51157b8f7e7`): **310 rows, 205
+administrations**. A program turned the rows into `tools/fvpfx.py` `ITU_SERIES`; nobody typed them in. One secondary source,
+for one decision only: Wikipedia, *ITU prefix* (`https://en.wikipedia.org/wiki/ITU_prefix`, same date),
+for the B-series blocks Taiwan's stations use. No part of the table was written from memory.
+
+| Source | URL | What was taken |
+|---|---|---|
+| ITU-R, Table of International Call Sign Series (RR Appendix 42) | `https://www.itu.int/gladapp/Allocation/CallSigns` | every series and the administration it is allocated to |
+| Wikipedia, "ITU prefix" | `https://en.wikipedia.org/wiki/ITU_prefix` | that BM-BQ and BU-BX are used by Taiwan (its two tables disagree on BP, BU, BW) |
+| ISO 3166-1 alpha-2 | (the codes `tools/fvflag.py` already uses, §5) | the administration name -> code mapping in `ITU_ISO` |
+
+**Same countries, same glyphs.** `ITU_ISO` maps each ITU name to its ISO 3166-1 alpha-2 code, and the code to
+`fv_flag_data.h`'s country number. So a German YSF caller gets the same German flag a DMR id from MCC 262 gets, and a
+British one the same `GB` letters. No glyph and no country is added.
+
+**How a received call sign is read** (`tools/fvpfx.py` is the reference, `arm/patch/fv_pfx.h` the C on the radio,
+`tests/test_fvpfx.py` checks one against the other over 5,379 call signs):
+
+* The field is cut at the first character that is not A-Z, 0-9 or `/`. That drops YSF's space padding, a Wires-X
+  node's `-ND`, M17's ` M` module letter. Lower case is read as upper.
+* `/` splits it. `/P` `/M` `/A` `/QRP` are dropped. `/MM` and `/AM` (maritime and aeronautical mobile) mean the
+  station is in no country: **no flag**.
+* One part left: that is the call. Two parts: a lone digit after the call (`N0CALL/4`) is a call area and the call
+  stands. Otherwise the **shorter part is the prefix**, and on a tie the leading one wins: `DL/N0CALL` -> DE,
+  `N0CALL/VE3` -> CA, `EA8/DL0CALL` -> ES.
+* The part must hold a letter. An all-digit field is a DMR id relayed into YSF, not a call sign: no flag.
+* **Longest prefix wins.** The ITU splits two series on the third letter (3DA-3DM Eswatini, 3DN-3DZ Fiji; SSA-SSM
+  Egypt, SSN-SSZ Sudan), and those match on three characters. Every other series matches on two. A letter the ITU
+  allocates **whole** to one administration (2, F, G, I, K, M, N, R, W) also matches on one, which is what `K0CALL`,
+  `N0DEF`, `G0CALL` and `G/N0CALL` need: the ITU table names KAA-KZZ, never `K1`. A split series with a digit third
+  (`3D2...`) is ambiguous by the table, and gets no flag.
+
+**What gets no flag, on purpose** (`UNMAPPED`; `tests/test_fvpfx.py` fails on any series that maps to nothing
+without a reason):
+
+| Series | Why |
+|---|---|
+| 4U (United Nations), 4Y (ICAO), C7 (WMO) | international organisations, not countries |
+| HV (Vatican City), E4 (State of Palestine) | no MCC in `tools/fvflag.py`'s country list, and this change adds no country |
+| BM-BQ, BU-BX | Appendix 42 allocates all of B to China; Taiwan's stations use these blocks. Either flag would be wrong for some of those stations |
+| Q, 0, 1, YZ, 4N, ... | not allocated |
+
+A territory gets the flag of the administration the ITU allocated its series to (`KP4` Puerto Rico -> US, `VP9`
+Bermuda -> GB). Where the ITU names the territory itself, it keeps its own code: VR Hong Kong, XX Macao, P4 Aruba,
+E5 Cook Islands, E6 Niue. PJ appears three times in the ITU table (Bonaire/Sint Eustatius/Saba, Curacao, Sint
+Maarten) and resolves to the kingdom, NL.
+
+**Which calls use it** (`arm/patch/fv_flag.c` `fv_flag_country_of`):
+
+| Mode | Country from |
+|---|---|
+| DMR, P25 | the id's MCC (§4), as before |
+| YSF (Wires-X included), M17 | the prefix of the call sign the signal carries (`fv_stat.src_call`, 12 bytes) |
+| NXDN | RadioID's country byte when your NXDN list has one (§6.2); else the prefix of the call sign that list gives; with no list (the public build) no call sign, no flag |
+| D-STAR | stock, nothing |
+
+**Cost.** Table **1,316 bytes** (`fv_pfx2[36][36]` + four 5-byte split rows), lookup **396 bytes** of Thumb code
+(`tests/test_fvpfx.py::C::test_arm_cost`, the patch's compiler and flags). The ARM code grew **0xF970 -> 0x1007C,
++1,804 bytes** in the emulator build (fixture tables), which includes the new YSF/M17/NXDN branches in `fv_flag.c`.
+Nothing on the DSP: it already publishes `src_call` in `fv_stat`. No byte of the table is 0xFF, so armbuild's
+local-RAM lint cannot fire on it. Regenerate with `python3 tools/fvpfx.py arm/patch/fv_pfx_data.h`;
+`python3 tools/fvpfx.py --report` lists every series and what it resolves to.
+
+**Gates:** `tests/test_fvpfx.py` (the table, the rules, C against Python, the ARM cost), `tests/flag_test.c` (YSF/M17
+and the NXDN fallback through `fv_flag.c` itself, the tick, both backgrounds) and `tests/emu/b_cid3p.py` (YSF and M17
+calls from synthetic N0/DL/G/VK calls on the emulator, Menu 906 Black and White).

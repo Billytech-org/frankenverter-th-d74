@@ -592,8 +592,9 @@ static void fv__start(int m)
     fv__names(m, &x);
     /* Caller ID step (d): the ARM's call sign for this id goes into MY (src/fv_csb.h). The header is made once, so
      * wait for the ARM's answer - bounded by FV_CS_WAIT, the voice waiting in the speaker FIFO meanwhile - and with
-     * no answer by then, MY keeps the number. No ARM block (an older ARM patch): no wait. */
-    if ((m == DV_MODE_DMR || m == DV_MODE_P25) && id && fv__csign(id, x.my)) return;
+     * no answer by then, MY keeps the number. No ARM block (an older ARM patch): no wait. NXDN (2026-12-22): the
+     * same, keyed apart from DMR / P25 (fvs_csb_key: the NXDN registry is a separate numbering). */
+    if (m >= DV_MODE_DMR && m <= DV_MODE_NXDN && id && fv__csign(fvs_csb_key(m == DV_MODE_NXDN, id), x.my)) return;
     fvd_begin(&D, x.rpt2, x.rpt1, x.ur, x.my, x.sfx, x.msg);
     pres_mode = m; pres_msg_t = E.now;
     fv_stat.pres_calls++;
@@ -614,7 +615,7 @@ static const float *fv__present(const float *air)
         if (!voice) { v_on = 0; cs_id = 0; }
         else if (!v_on) { v_on = 1; v_since = E.now; }
         if (voice && ((E.heard[m].ti && E.now - E.heard[m].ti < FV_ID_RECENT) || E.now - v_since >= FV_ID_WAIT)) {
-            fv__start(m);                            /* or, for a DMR / P25 call, wait for its call sign */
+            fv__start(m);                            /* or, for a DMR / P25 / NXDN call, wait for its call sign */
         }
     } else if (D.state == FVD_VOICE && !D.stop) {
         uint32_t gap = E.now - E.heard[pres_mode].tv;    /* voice, not any frame (fv_heard.tv) */
@@ -627,7 +628,7 @@ static const float *fv__present(const float *air)
             pres_msg_t = E.now;
         }
     }
-    /* pres_state: D's state (FVD_IDLE..FVD_TAIL, 0-4), or 5 while a DMR / P25 header waits for its call sign */
+    /* pres_state: D's state (FVD_IDLE..FVD_TAIL, 0-4), or 5 while a DMR / P25 / NXDN header waits for its call sign */
     fv_stat.pres_state = cs_id ? 5u : (uint32_t)D.state; fv_stat.pres_frames = D.nframe;
     if (D.state == FVD_IDLE) return air;
     fvd_samples(&D, syn, 24, FV_DS_LEVEL);

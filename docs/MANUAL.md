@@ -79,6 +79,31 @@ so little else had to change.
   but it does not search. It **does** keep a contact log (§12) — 128 contacts in memory, read out over the
   cable **and written to the radio's own QSO log on the microSD card**; it does not record audio.
 
+## 1.2 The public download: what it does and does not do
+
+The wizard's download and a build from the public source, without your own RadioID files. The owner's own radio
+runs a personal build that adds the rows marked **No**; that build may not be shared. Master copy:
+`docs/PUBLIC_VS_PERSONAL.md`.
+
+| Feature | Public download | Why, and how to get it |
+|---|---|---|
+| Receive and transmit DMR, P25, NXDN, YSF, M17 | **Yes**, all five | |
+| AMBE+2 voice (DMR, YSF, NXDN) | **Yes**, included | We wrote the coder from the patent's published text. US 8,359,197 runs until 2028-05-20 and no patent licence comes with the coder, so using it is your decision. |
+| P25 and M17 voice | **Yes** | |
+| Call signs on the call screen, DMR and P25 | **No**: you see the id number | RadioID's terms forbid re-publishing their data, so the download carries none of it. Download your own `user.csv` from RadioID and build from source. |
+| Call signs, NXDN | **No**: you see the id number | The same RadioID terms. Build from source with your own `nxdn.csv`. |
+| Call signs, YSF and M17 | **Yes** | The caller's radio sends its call sign in the signal. |
+| Country flag, DMR and P25 | **Yes** | The id's first three digits are the country code. No data needed. |
+| Country flag, YSF and M17 (Wires-X rooms too) | **Yes** | Frank reads the call-sign prefix against the ITU's public table of call-sign series. |
+| Country flag, NXDN | **Only with your own RadioID NXDN list** | An NXDN id carries no country. Your list supplies it. If the list gives a call sign without a country, Frank uses the call sign's prefix. |
+| Favourites and talkgroups | **Yes** | |
+| Wires-X | **Yes** | |
+| Boot picture | **Kenwood's stock picture** | The page patches the firmware and leaves the picture alone. For your own picture, build from source with `tools/mkupdaters.sh --splash`. |
+| TH-D74 emulator | **Not in this download** | The emulator is a separate project with its own download, not yet published. You bring your own Kenwood updater for it too. |
+| Writing settings to the radio over USB (wizard step 6) | **Chrome or Edge only** | The page talks to the radio through WebSerial, and Firefox and Safari lack it. In those browsers the page makes a settings file you load with Menu 810. |
+| Kenwood code, uploads, a server | **Never** | You supply Kenwood's updater and the page patches it in your browser tab. It uploads nothing, and no server sits behind it. |
+| Licence | **Personal use** | You may build, install and run it on radios you own, and send changes back. You may not share builds, or use it commercially without written permission. You operate under your own licence, call sign and ids. `LICENSE` has the full text. |
+
 <div class="pagebreak"></div>
 
 # 2. Choosing a mode
@@ -251,15 +276,26 @@ and "will actually key".
 ## 2.5 The caller's country, beside the badge **[flashed]**
 
 Right of the badge, in the 26 × 12 box that the stock radio uses for the Digital Squelch marker (`DCS` / `CCS`),
-Frank shows **where the last DMR or P25 caller's id was issued**. A 16 × 11 flag is drawn for the 33 countries
-whose flag survives that size (US, DE, ES, PL, FR, JP, SE, CH, …). Every other country gets its two-letter code,
-e.g. `GB`, `IT`, `CA`. The country comes from the id itself (the first three digits are the country code), so it
-needs no card and no database.
+Frank shows **where the last caller is from**. A 16 × 11 flag is drawn for the 33 countries whose flag survives
+that size (US, DE, ES, PL, FR, JP, SE, CH, …). Every other country gets its two-letter code, e.g. `GB`, `IT`, `CA`.
+Where the country comes from depends on the mode:
+
+| Mode | Country from |
+|---|---|
+| DMR, P25 | the id: its first three digits are the country code. No card, no database. **[flashed]** |
+| YSF (Wires-X rooms too), M17 | the **prefix of the call sign** the signal carries, by the ITU's allocation of call-sign series: `DL0CALL` is Germany, `G0CALL` is `GB`, `N0DEF` is the US. **[built]** |
+| NXDN | the country in the NXDN list built into your image (§5) **[built]**; if the list gives a call sign but no country, that call sign's prefix. Without a list (the public download) NXDN shows no flag |
+
+Portable call signs are read the way hams write them: `DL/N0CALL` (an American operating in Germany) shows Germany,
+`N0CALL/P` and `N0CALL/QRP` show the US, and `N0CALL/MM` or `/AM` (maritime or aeronautical mobile) shows nothing.
+A few prefixes show nothing on purpose: United Nations, ICAO and WMO stations (not countries), Vatican City and
+Palestine (not in the country list), and the B blocks Taiwan's stations use (the ITU allocates all of B to China, so
+either flag would be wrong for some of them). The full list is `docs/CALLERID.md` §6.3.
 
 | You see | Meaning |
 |---|---|
-| a flag or two letters | the last DMR / P25 caller, heard within the last ~10 s (the same window that outlines the badge) |
-| nothing | no recent DMR/P25 call; an NXDN, YSF, M17 or D-STAR call (no numeric DMR-scheme id); an unknown id |
+| a flag or two letters | the last caller, heard within the last ~10 s (the same window that outlines the badge) |
+| nothing | no recent call; a D-STAR call; an unknown DMR id; an NXDN id not in the NXDN list; a call sign whose prefix names no country |
 | `DCS` / `CCS` | **Menu 620 Digital Squelch is on.** The stock marker always wins; no flag is drawn while it is set |
 
 * It clears by itself ten seconds after the call ends, or at once when you change channel.
@@ -375,7 +411,13 @@ set; Menus 650–691 are about transmitting.
     inside the firmware image; **no card is needed**, and it does not change until a new image is built.
   * **Not in the list** (a newer registration, a non-US id, a call sign longer than six characters): the
     number, exactly as before.
-  * **NXDN, YSF, M17, D-STAR:** unchanged. NXDN ids are a different numbering; YSF and M17 send call signs.
+  * **NXDN** **[built]**: NXDN unit ids are a separate numbering (NXDN 12345 is not DMR 12345), so the image
+    carries a second list, RadioID's NXDN registry (`nxdn.csv`, about 20,800 ids **worldwide**, 0–65535). An
+    NXDN caller in it shows `N0NXA   /NXDN` instead of `12346 /NXDN`, and the country beside the badge comes
+    from the same list (§2.5). Not in it, or a call sign longer than six characters (16 of the list's entries,
+    e.g. Australian `VK2Fxxx`): the number, as before. Like the DMR list, it is your own RadioID download, built
+    in when the image is made (`tools/mkupdaters.sh` stops without it; `docs/CALLERID.md` §6.2).
+  * **YSF, M17, D-STAR:** unchanged. YSF and M17 send call signs.
   * The call screen can come up up to 0.2 s later than before while the radio looks the id up; in practice the
     answer is there in a few milliseconds and nothing is heard missing (the voice waits in its buffer).
   * The country is beside the badge (§2.5). The operator's **name**, and ids outside the US block, need the
@@ -459,7 +501,7 @@ None of these is needed to use the radio. They exist because the radio cannot me
 | `tools/fvlog.py` | Reads the contact log off the radio and writes **ADIF**, which every logging program imports — `fvlog.py COM13 --adif out.adi` **[radio]** |
 | `tools/postflash.py` | **The whole post-flash battery in one command** — waits for the port to come back without ever opening it, puts a fresh bridge up, checks the image landed (`FK` word count against this source tree), fv_stat sanity including the DSP block counters actually advancing, that stock CAT still answers, that the PTT gate arms and disarms *without keying*, the CW speaker capture, then seeded receive and keyed transmit for every mode against the hotspot. Writes `report.json`. **[air]** |
 | `tools/nightrun.py` | One mode at a time, unattended, over and over: key up, read the hotspot's log, then wait for the parrot to come back |
-| `tools/fvlogo.py` | Replaces the boot splash (picture 592 of a self-describing PNG bank) — `docs/BOOTLOGO.md` **[flashed]** |
+| `tools/fvlogo.py` | Replaces the boot splash (picture 592 of a self-describing PNG bank) — `docs/BOOTLOGO.md` **[flashed]**; `mkupdaters.sh --splash PNG` puts it in an updater (§8.2) **[built]** |
 | `tools/fvcid.py` | Builds `FRANKEN.CID`, the caller-id database, for the card |
 | `tools/iqmeas.py`, `iqcal.py`, `bersweep.py`, `rxsweep.py`, `symlevels.py` | Measurement against an RTL-SDR |
 | `host/fv_dvnet.c`, `host/fv_ysfnet.c`, `tools/dv_send.py`, `ysf_send.py` | Per-mode network seeders — generate real frames and send them to a hotspot, which is how each mode was proved on receive |
@@ -597,6 +639,36 @@ from the radio* (off, or the wrong port: the port stays listed while the radio i
 (stock firmware), *connection lost*. The same read runs from a command line as `tools/fvread.py COM13`.
 Tested against a mock radio in the browser, against the emulator, and on the owner's radio (2026-12-22, every row
 correct).
+
+## 8.2 Your own power-on splash **[built]**
+
+The picture the radio shows for about a second at power-on — Kenwood's handheld beside the Earth, with the
+opening message drawn over it — can be replaced. It is picture 592 of the radio's picture bank (the IMAGE DATA
+segment); nothing else changes: no code, no DSP byte, no setting, and the radio's opening message (`HELLO !!`
+unless you changed it) is still drawn over the new picture. The KENWOOD wordmark that flashes up before it on a cold
+boot is a different mechanism and stays. Details: `docs/BOOTLOGO.md`.
+
+1. **Make the picture: 240 x 180 pixels, 256 colours (8-bit palette PNG), at most 31,744 bytes.** Avoid pure
+   magenta (`#FF00FF`): the radio draws it as transparent. From any 240 x 180 picture:
+
+   ```sh
+   python3 -c "from PIL import Image as I; I.open('art.png').convert('RGB').quantize(256, \
+     method=I.Quantize.MEDIANCUT, dither=I.Dither.FLOYDSTEINBERG).save('build/logo/splash.png', optimize=True)"
+   ```
+
+   A photograph-like picture comes to about 23 KB.
+2. **Build the updater with it:** `tools/mkupdaters.sh --cwrx --splash build/logo/splash.png` (any build
+   accepts `--splash`). A picture of the wrong size or shape stops the build before anything else runs. Check
+   for **`IMAGE-OK`** beside `FIRMWARE-OK` and `DSP-OK`: the updater's own picture bank, decoded back out of
+   it, is exactly the one with your picture. The updater keeps its usual name — copy it to a name of its own
+   before you stage it.
+3. **Flash it like any other Frank updater.** The splash travels in the same file as everything else.
+
+**To go back to Kenwood's splash, flash any updater built without `--splash`** (or Kenwood's stock updater):
+each of them carries the stock picture bank and puts it back. There is nothing else to undo.
+
+`tools/fvupdater.py --img SEG1.bin` is what carries the bank; it refuses a bank that `fvlogo.py verify` would
+fail, one of the wrong size, and one that differs from Kenwood's anywhere outside picture 592's slot.
 
 <div class="pagebreak"></div>
 
@@ -910,8 +982,10 @@ Honest list, in the order it matters. Revised 2026-12-20 with the `WX` image on 
 6. **Wires-X v1 is the minimum.** Status, Disconnect, Connect to four listed rooms and to favourite rooms. Deferred:
    a WX badge, ESC to disarm, the answer on the call screen, and v2 (room list, search, typed room number).
    `docs/WIRESX.md`.
-7. **Call signs cover the US block only** (3100000–3179999, ~77,000 ids). Other countries and the newer 32xxxxx US
-   block still show the number; names need the card database, which is not read yet (`docs/CALLERID.md`).
+7. **DMR/P25 call signs cover the US block only** (3100000–3179999, ~77,000 ids). Other countries and the newer
+   32xxxxx US block still show the number; names need the card database, which is not read yet
+   (`docs/CALLERID.md`). NXDN call signs cover RadioID's whole NXDN list (worldwide, built 2026-12-22, not yet
+   seen on the radio).
 8. **The DSP is nearly full: about 1 KB free** in the image you flash (1,081 bytes). Anything new on the DSP —
    POCSAG, CW transmit's element ring — needs space recovered first. ARM-side features are not affected.
 9. **POCSAG does not fit in the DSP** and is host-only (`docs/POCSAG.md`).

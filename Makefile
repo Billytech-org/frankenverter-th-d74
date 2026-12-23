@@ -94,18 +94,23 @@ $(B)/flag_test: tests/flag_test.c arm/patch/fv_flag.c arm/patch/fv_flag_data.h s
 
 # The caller's call sign into MY (caller ID layer 3 step d), compiled from arm/patch/fv_csign.c and src/fv_csb.h
 # against a table generated from the synthetic fixture. `make test` also runs it against the real table when YOUR
-# OWN RadioID download is present (build/cid/raw/user.csv, see README "Caller ID call signs") - every one of its
-# records. No RadioID data is distributed with this project.
-$(B)/cs/fv_cs_data.h: tools/fvcs.py tests/data/cs_fixture.csv
+# OWN RadioID download is present (build/cid/raw/user.csv, and build/cid/raw/nxdn.csv for NXDN; see README "Caller
+# ID call signs") - every one of its records. No RadioID data is distributed with this project.
+$(B)/cs/fv_cs_data.h: tools/fvcs.py tools/fvflag.py tests/data/cs_fixture.csv tests/data/nxdn_fixture.csv
 	@mkdir -p $(B)/cs
-	python3 tools/fvcs.py tests/data/cs_fixture.csv $@ && python3 tools/fvcs.py --dump tests/data/cs_fixture.csv $(B)/cs/expect.txt
+	python3 tools/fvcs.py tests/data/cs_fixture.csv $@ tests/data/nxdn_fixture.csv && \
+	  python3 tools/fvcs.py --dump tests/data/cs_fixture.csv $(B)/cs/expect.txt && \
+	  python3 tools/fvcs.py --dump-nx tests/data/nxdn_fixture.csv $(B)/cs/expect_nx.txt
 $(B)/cs_test: tests/cs_test.c arm/patch/fv_csign.c src/fv_csb.h src/fv_pick.h src/fv_dstar.h $(B)/cs/fv_cs_data.h
 	$(CC) $(CFLAGS) -I$(B)/cs $< -o $@
 cs-real: tests/cs_test.c arm/patch/fv_csign.c src/fv_csb.h tools/fvcs.py
 	@if [ -f $(B)/cid/raw/user.csv ]; then mkdir -p $(B)/cs-real && \
-	  python3 tools/fvcs.py $(B)/cid/raw/user.csv $(B)/cs-real/fv_cs_data.h >/dev/null && \
+	  NX=tests/data/nxdn_fixture.csv; [ -f $(B)/cid/raw/nxdn.csv ] && NX=$(B)/cid/raw/nxdn.csv; \
+	  python3 tools/fvcs.py $(B)/cid/raw/user.csv $(B)/cs-real/fv_cs_data.h $$NX >/dev/null && \
 	  python3 tools/fvcs.py --dump $(B)/cid/raw/user.csv $(B)/cs-real/expect.txt && \
-	  $(CC) $(CFLAGS) -I$(B)/cs-real tests/cs_test.c -o $(B)/cs_test_real && $(B)/cs_test_real $(B)/cs-real/expect.txt; \
+	  python3 tools/fvcs.py --dump-nx $$NX $(B)/cs-real/expect_nx.txt && \
+	  $(CC) $(CFLAGS) -I$(B)/cs-real tests/cs_test.c -o $(B)/cs_test_real && \
+	  $(B)/cs_test_real $(B)/cs-real/expect.txt $(B)/cs-real/expect_nx.txt; \
 	else echo "cs-real: SKIPPED - no $(B)/cid/raw/user.csv (your own RadioID download, see README), the real call sign table was not checked"; fi
 
 # The microSD QSO log: the LINE against a file the radio wrote (sdline_test), and the MESSAGE the radio posts
@@ -165,7 +170,7 @@ test: $(B)/fv_host $(B)/callok_test $(B)/route_test $(B)/pick_test $(B)/txgate_t
 	$(B)/cwarm_test
 	$(B)/cwline_test
 	$(B)/flag_test
-	$(B)/cs_test $(B)/cs/expect.txt
+	$(B)/cs_test $(B)/cs/expect.txt $(B)/cs/expect_nx.txt
 	$(MAKE) -s cs-real
 	$(B)/cwtx_test
 	$(B)/fav_test
@@ -209,7 +214,7 @@ arm-patch:
 # provenance record and the copy into web/payload/. Run it from a clean tree: the record names the commit.
 web-payload:
 	FVCWRX=1 dsp/hook/build.sh
-	FV_CS_CSV=none python3 tools/armbuild.py $(FLASH) arm/patch/hooks.json build/arm/patch
+	FV_CS_CSV=none FV_NXDN_CSV=none python3 tools/armbuild.py $(FLASH) arm/patch/hooks.json build/arm/patch
 	@mkdir -p build/web
 	python3 tools/webrecord.py build/web/BUILD.json
 	web/tools/sync-payload.sh
@@ -235,7 +240,7 @@ build/emu/ysf_frames: tests/emu/ysf_frames.c franken/dv_ysf.h
 emu-dsp: build/emu/flash.dsp.bin build/emu/flash.dsprx.bin build/st/YSF_air.pcm build/emu/ysf_frames build/emu/wx_frames
 
 # part B ARM patch on the emulator images: full (module + patch), receive-only module + patch, patch on the stock base
-build/emu/flash.b.bin: build/emu/flash.dsp.bin arm/patch/* src/fv_pick.h src/fv_route.h src/fv_csb.h tools/armbuild.py tools/armhook.py tools/fvbadge.py tools/fvcs.py tests/data/cs_fixture.csv
+build/emu/flash.b.bin: build/emu/flash.dsp.bin arm/patch/* src/fv_pick.h src/fv_route.h src/fv_csb.h tools/armbuild.py tools/armhook.py tools/fvbadge.py tools/fvcs.py tests/data/cs_fixture.csv tests/data/nxdn_fixture.csv
 	python3 tools/armbuild.py build/emu/flash.dsp.bin arm/patch/hooks.json build/arm/patch
 	python3 tools/armpatch.py build/emu/flash.dsp.bin build/arm/patch/patch.json $@
 build/emu/flash.brx.bin: build/emu/flash.dsprx.bin build/emu/flash.b.bin
@@ -249,7 +254,7 @@ build/emu/flash.armonly.bin: build/emu/flash.b.bin
 # The CW RECEIVER image: the FVCWRX=1 module (a different DSP build from the part-B one - only one of the two
 # fits FVDDR at a time) plus the ARM patch, plus the CAT factory byte, because tests/emu/b_cwline.py reads
 # FK L. Built from build/hook-cw, which tools/mkupdaters.sh --cwrx leaves behind.
-build/emu/flash.cwrx.bin: build/hook-cw/fv_hook.out arm/patch/* src/fv_pick.h src/fv_csb.h tools/armbuild.py tools/fvcs.py tests/data/cs_fixture.csv
+build/emu/flash.cwrx.bin: build/hook-cw/fv_hook.out arm/patch/* src/fv_pick.h src/fv_csb.h tools/armbuild.py tools/fvcs.py tests/data/cs_fixture.csv tests/data/nxdn_fixture.csv
 	@mkdir -p build/emu
 	python3 tools/fvseg.py --flash $(EMUBASE) build/hook-cw/fv_hook.out build/emu/flash.cwrxdsp.bin
 	python3 tools/armbuild.py build/emu/flash.cwrxdsp.bin arm/patch/hooks.json build/arm/patch

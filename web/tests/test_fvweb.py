@@ -208,7 +208,7 @@ def test_build_record_without_waivers_does_not_claim_any(work):
 
 def test_the_payload_tools_are_the_repo_tools():
     """If these ever differ, the page is not running the tested code and the whole argument collapses."""
-    for f in ("fvupdater.py", "fvseg.py", "armpatch.py", "armfw.py",
+    for f in ("fvupdater.py", "fvseg.py", "armpatch.py", "armfw.py", "fvlogo.py",
               "fkcat.py", "fvmenu.py", "frankcfg.py", "fvfav.py", "fvread.py", "fvd74.py", "fvwrite.py"):   # radio panel, wizard
         a = os.path.join(WEB, "..", "tools", f)
         b = os.path.join(TOOLS, f)

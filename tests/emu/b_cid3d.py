@@ -10,7 +10,9 @@ Rows, on Menu 906 Black (all) and White (the two DMR rows):
   * DMR from an id IN the table   -> MY = N0CALL; the call sign answer counted; the flag (step c) still the US one;
   * DMR from an id NOT in it      -> MY = the number, as before step (d);
   * P25 from an id in the table   -> MY = N0CALL;
-  * NXDN (16-bit id 12345), YSF (N0CALL in its own header) -> MY as before, and no call sign answer published;
+  * NXDN 12345 (not in the NXDN fixture) -> MY = the number, one answer under the NXDN key, none found
+    (tests/emu/b_cid3n.py has the NXDN rows that find a call sign);
+  * YSF (N0CALL in its own header) -> MY as before, and no call sign answer published;
   * the race, staged by poking the block (src/fv_csb.h) with a TORN answer for the caller - id right, check word
     wrong, call sign "JUNK1":
       - left torn: the DSP waits FV_CS_WAIT and presents the NUMBER; "JUNK1" never reaches MY;
@@ -171,9 +173,12 @@ def colour_pass(r, col):
     if white:
         return
     present(r, "p25", 3112345, f"{col} P25 in the table", "N0CALL", shoot=f"cid3d_{col}_p25_n0call")
-    b0 = csb(r)
+    # NXDN since 2026-12-22 (docs/CALLERID.md 6.2): looked up in the NXDN table under its own key; 12345 is not in
+    # the fixture, so one answer, none found, and MY keeps the number (tests/emu/b_cid3n.py has the found rows)
     my, dp = present(r, "nxdn", 12345, f"{col} NXDN", "12345")
-    check(dp == 0 and csb(r)["seq"] == b0["seq"], f"{col} NXDN: no call sign answer (cs_pub +{dp:#x})")
+    check(csb(r)["id"] == 12345 | 0x01000000 and (dp == 0x1 or dp == 0),
+          f"{col} NXDN not in the NXDN table: answered under the NXDN key, none found (cs_pub +{dp:#x}, {csb(r)})")
+    b0 = csb(r)
     my, dp = present(r, "ysf", 3112345, f"{col} YSF", "N0CALL")
     check(dp == 0 and csb(r)["seq"] == b0["seq"], f"{col} YSF: no call sign answer (cs_pub +{dp:#x})")
     # the race. The ARM re-publishes whenever fv_stat's DMR/P25 caller differs from the block's id, so a torn

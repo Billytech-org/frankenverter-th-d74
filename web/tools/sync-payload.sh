@@ -17,11 +17,11 @@ REPO="$(dirname "$WEB")"
 CHECK=0
 [ "${1:-}" = "--check" ] && CHECK=1
 
-# The patcher runs the first four; the radio panel and the wizard's backup file (web/radio-worker.js) the last seven.
-TOOLS="fvupdater.py fvseg.py armpatch.py armfw.py fkcat.py fvmenu.py frankcfg.py fvfav.py fvread.py fvd74.py fvwrite.py"
+# The patcher runs the first five (fvupdater.py imports fvlogo.py since the --img splash work); the radio panel and the wizard's backup file (web/radio-worker.js) the last seven.
+TOOLS="fvupdater.py fvseg.py armpatch.py armfw.py fvlogo.py fkcat.py fvmenu.py frankcfg.py fvfav.py fvread.py fvd74.py fvwrite.py"
 # The DSP module is the RELEASE build - the CW receiver build (FVCWRX=1, build/hook-cw) that tools/mkupdaters.sh
 # --cwrx packages - not the plain build/hook. Build the whole payload with `make web-payload`, which also builds the
-# ARM patch with an EMPTY call-sign table (FV_CS_CSV=none): RadioID data is the user's to supply and never ships.
+# ARM patch with EMPTY call-sign tables (FV_CS_CSV=none FV_NXDN_CSV=none): RadioID data is the user's to supply and never ships.
 HOOK="${FV_WEB_HOOK:-build/hook-cw}"
 declare -A ART=(
   [fv_hook.out]="$HOOK/fv_hook.out"

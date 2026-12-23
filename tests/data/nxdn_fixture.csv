@@ -1,0 +1,20 @@
+RADIO_ID,CALLSIGN,FIRST_NAME,LAST_NAME,CITY,STATE,COUNTRY
+12346,N0NXA,Nobody,Atall,Testville,Texas,United States
+12346,N0DUPE,Duplicate,One,Nowhere,Texas,United States
+12347,N0NXB,Berta,Bast,Nirgendwo,,Germany
+12348,N0NXC,Cyril,Cobb,Leeds,,United Kingdom
+12349,N0NXD,Dora,Dee,Nowhere,,Atlantis
+1,N0ONE,First,Id,Nowhere,Alabama,United States
+249,N0PGA,Page,Last,Nowhere,Alabama,United States
+250,N0PGB,Page,First,Nowhere,Alabama,United States
+500,n0lowr,Lower,Case,Nowhere,Alabama,United States
+1000,N0ZZZ9,Max,Value,Nowhere,Alabama,United States
+1001,N0LONGX,Seven,Chars,Nowhere,Alabama,United States
+1002,N0/P,Slash,Call,Nowhere,Alabama,United States
+1003,,Empty,Call,Nowhere,Alabama,United States
+30000,N0PRA,Pablo,Rivera,Ponce,PR,Puerto Rico
+65499,N0PGZ,Page,Below,Nowhere,Wyoming,United States
+65500,N0LPG,Last,Page,Nowhere,Wyoming,United States
+65535,N0END,Last,Id,Nowhere,Wyoming,United States
+65536,N0OUT,Out,Of,Range,Wyoming,United States
+notanid,N0BAD,Bad,Row,Nowhere,,United States

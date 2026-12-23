@@ -27,11 +27,13 @@ subtitle: "TH-D74 · Frank Mode · rev 2026-12-20 · image WX"
 
 **Badges:** `DMR` `P25` `NXD` `YSF` `M17` = will key · `DST` = answers a heard D-STAR call · `FRK` = Frank on,
 key-up goes out as D-STAR · *outlined* = **will not transmit**.
-**Right of the badge:** the last DMR/P25 caller's **country** (flag, or two letters such as `GB`) for ~10 s after
-the call. It shows only while Menu 620 Digital Squelch is Off; `DCS`/`CCS` there means 620 is on. **[flashed]**
+**Right of the badge:** the last caller's **country** (flag, or two letters such as `GB`) for ~10 s after the call:
+DMR/P25 from the id **[flashed]**, YSF/M17 from the call-sign prefix (`DL/N0CALL` = DE, `/MM` = none) **[built]**.
+It shows only while Menu 620 Digital Squelch is Off; `DCS`/`CCS` there means 620 is on.
 **Call screen:** a DMR/P25 caller in the US id block (3100000–3179999) shows as a **call sign** (`N0CALL  /DMR`),
-from a list built into the image; any other id shows its number. NXDN/YSF/M17 unchanged. **[flashed]** Personal
-use only (RadioID's terms): do not share an image with this list in it.
+from a list built into the image; any other id shows its number. **[flashed]** NXDN callers in RadioID's NXDN list
+(its own 16-bit numbering, worldwide) show their call sign too, with their country from that list. **[built]**
+YSF/M17 show the call sign they carry. Personal use only (RadioID's terms): do not share an image with these lists in it.
 
 ## The destination list — **F + [\*MHz]**, below the six modes
 
@@ -186,6 +188,11 @@ Every contact in every mode, CW included: time, mode, caller id and call, talkgr
 B in CW.** No TX line of ours: the radio writes one and Frank **corrects** it (mode, Caller, Called, RPT1/2).
 **RF Power is empty on our lines on purpose** — it describes a transmission. `fvlog.py --adif mylog.adi`;
 **no date** with the clock unset. `docs/LOGGING.md`.
+
+## Boot splash — **[built]**
+
+`mkupdaters.sh --cwrx --splash splash.png` (240 × 180, 256-colour PNG, ≤ 31,744 B, no `#FF00FF`) → **`IMAGE-OK`**.
+**Way back:** flash any updater built without `--splash`: Kenwood's splash returns. `docs/BOOTLOGO.md` §7.
 
 ## Reference numbers
 

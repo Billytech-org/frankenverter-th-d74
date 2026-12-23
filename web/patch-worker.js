@@ -13,9 +13,9 @@ const PAYLOAD = "/fv/payload";
 const TOOLS = PAYLOAD + "/tools";
 const WORK = "/fv/work";
 
-// Every file this page will ever fetch. Listed here so the set is auditable at a glance: four tool
+// Every file this page will ever fetch. Listed here so the set is auditable at a glance: five tool
 // scripts, three payload files, one orchestration script. No firmware, no telemetry, no CDN.
-const TOOL_FILES = ["fvupdater.py", "fvseg.py", "armpatch.py", "armfw.py"];
+const TOOL_FILES = ["fvupdater.py", "fvseg.py", "armpatch.py", "armfw.py", "fvlogo.py"];   // fvupdater imports fvlogo (--img)
 const PAYLOAD_FILES = ["patch.json", "patch.bin", "fv_hook.out", "BUILD.json"];
 
 let py = null;

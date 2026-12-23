@@ -7,6 +7,37 @@ Prepared 2026-12-20 against the pre-publication audit's must-fix list (M1-M13, r
 now resolved (`docs/LICENSE_DECISIONS.md`, *Owner's decisions, 2026-12-22*); the public home is
 https://github.com/Billytech-org/frankenverter-th-d74.
 
+## Refresh 2026-12-23 (source `b-mode` at `c10d90a`, plus `db07a5f`)
+
+Method as on 2026-12-22: `git archive c10d90a` (never the working tree), merged file by file three ways (base
+`1f2545b`, ours = this tree, theirs = `c10d90a`), so every scrub made here survived; 4 conflicts resolved by hand
+(`Makefile`, `docs/CALLERID.md`, `tools/mkupdaters.sh`, `tools/postflash.py`). Same exclusions as below.
+`db07a5f` (branch `web-fvlogo-payload`, one commit on top of `c10d90a`) adds `tools/fvlogo.py` to the web
+payload: `tools/fvupdater.py` imports it since the `--img` splash work, and without it the wizard failed to load.
+
+* **Added:** the country flag from the call-sign prefix for YSF and M17 (`tools/fvpfx.py` from ITU RR Appendix 42,
+  `arm/patch/fv_pfx.h`, `fv_pfx_data.h`, `tests/test_fvpfx.py`, `tests/emu/b_cid3p.py`); NXDN caller-ID support
+  (`tools/fvcs.py` NXDN table, `tests/data/nxdn_fixture.csv` synthetic, `tests/emu/b_cid3n.py`; public builds and
+  the web payload carry it EMPTY, the user supplies `nxdn.csv`); `docs/PUBLIC_VS_PERSONAL.md`, the "what the public
+  download does and does not do, and why" table (also in `docs/PUBLIC.md`, MANUAL 1.2, INSTALL_GUIDE,
+  `web/index.html#s-does`, README); `tools/mkupdaters.sh --splash` and `tests/test_fvupdater_img.py`;
+  the `cid3p_*` emulator crops are NOT published (they showed example call signs that could belong to real stations; the regenerated set is kept in the development tree only).
+* **Scrubbed in the new material:** a real NXDN id used as the example (`docs/MANUAL.md`, `src/fv_csb.h`,
+  `tools/fvcs.py`, `docs/CALLERID.md`: now `12345` / `XXXXX`), another station's call sign (`docs/CALLERID.md`),
+  the internal scraping tool's name (`docs/CALLERID.md`, `tools/fvpfx.py`), a workspace path
+  (`tests/test_fvupdater_img.py`, `tools/mkupdaters.sh` splash step, now `TH_D74` / `FV_CALL_FLASH`); the
+  owner-only wording in `tools/mkupdaters.sh` became "your own download", with `FV_NXDN_CSV` beside `FV_CS_CSV`.
+* SPDX tags added to `tests/emu/b_cid3n.py`, `b_cid3p.py`, `tests/test_fvpfx.py`, `tests/test_fvupdater_img.py`;
+  shebang files committed `100755`; `tests/data/PROVENANCE.md` lists `nxdn_fixture.csv`.
+* **Not here:** RadioID `user.csv` / `nxdn.csv` (never), `docs/STATUS.md` / `TODO.md`, every path excluded below.
+* **Scans of the refreshed repository:** `gitleaks detect --redact --log-opts=--all`: no leaks; `--no-git` over the
+  tree: no leaks. Targeted grep (the private-item list, plus workspace / home paths, LAN and overlay-network
+  addresses, the scraping tool's name, the scrubbed id and call sign) over the tree and `git log -p main`: 0 hits.
+  `strings` over the 20 new PNGs: 0 hits.
+* **`make test` in a fresh clone** (mbelib-neo at the pin, no TI compiler, emulator, stock firmware or RadioID
+  file): **exit 0**; C tests pass; selftest ALL PASSED; `air_rx.sh` 3 SKIP; `cs-real` SKIPPED; Python suite
+  **567 tests OK, 37 skipped**.
+
 ## Refresh 2026-12-22 (source `b-mode` at `1f2545b66c9402f9d5af3bc2caf7df09a77db497`)
 
 Method: `git archive 1f2545b` (never the development working tree), merged file by file three ways

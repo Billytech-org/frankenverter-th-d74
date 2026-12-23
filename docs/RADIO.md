@@ -11,7 +11,9 @@ and that was true of Phase R as first written. It stopped being true at R7, when
 release updater carries a patched **FIRMWARE** segment as well — 36,559 bytes changed, at `0xC016E000` in the
 ARM's own address space — and `tools/mkupdaters.sh` verifies both halves (`FIRMWARE-OK`, `DSP-OK`) on every
 build. Three segments do stay byte-identical to Kenwood's: IMAGE DATA, the voice bank and the font bank, and
-the updater's own extraction is compared against the stock one to prove it. The sentences below about the DSP
+the updater's own extraction is compared against the stock one to prove it. (Exception, 2026-12-22: an updater
+built with `mkupdaters.sh --splash` also changes IMAGE DATA, inside picture 592's slot only, verified as
+`IMAGE-OK` - `docs/BOOTLOGO.md` section 7.) The sentences below about the DSP
 side are unchanged and still correct.
 
 The module, its stubs and its table words all land in the three pieces of flash segment 2 (DATA 00E0, flash

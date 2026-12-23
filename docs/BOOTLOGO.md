@@ -161,13 +161,78 @@ which is where a next session should start.
 **It is also not worth much.** The wordmark is on screen for about a second before the splash, and on a radio
 with settings the owner barely sees it. The splash is the feature.
 
-## 7. Not yet shipped
+## 7. Shipped: carrying a splash onto a radio (2026-12-22)
 
-`tools/fvupdater.py` swaps the DSP segment and, with `--fw`, the FIRMWARE segment. It already *parses* the
-IMAGE DATA segment (`img_seg` by `IMG_SA`) but has no option to replace it. Carrying a boot logo onto a radio
-needs that option: a new segment image, its `CB`/`CA` recomputed as the 16-bit little-endian word sum, and
-`FC = CB(FIRMWARE) + CA(IMAGE DATA) + CA(DSP)` re-added at `0x200062` — the formula fvupdater already
-implements for the other two. `fvlogo.py` prints the segment's word sum after every change so the two can be
-cross-checked. **That change has not been made**, and no updater has been built.
+Until 2026-12-22 this section was "Not yet shipped": `tools/fvupdater.py` parsed the IMAGE DATA segment but had
+no way to replace it. It has one now, and `tools/mkupdaters.sh` drives it. **Status: [built]** — verified in the
+updater and in the emulator, not yet flashed.
+
+### Build an updater with a splash
+
+The picture must already be the bank's shape: **240 x 180, 8-bit palette (PNG colour type 3), at most 31,744
+bytes** (picture 592's slot), and preferably without 0xF81F magenta, which the blit treats as transparent.
+Pillow makes one from any 240 x 180 RGB picture:
+
+```sh
+python3 -c "from PIL import Image as I; I.open('art.png').convert('RGB').quantize(256, \
+  method=I.Quantize.MEDIANCUT, dither=I.Dither.FLOYDSTEINBERG).save('build/logo/splash.png', optimize=True)"
+tools/mkupdaters.sh --cwrx --splash build/logo/splash.png
+```
+
+A 256-colour photograph-like picture comes to about 23 KB. `--splash` works with every build (`--rx`, `--cwrx`,
+`--cwtap`), and does three things:
+
+1. `tools/fvlogo.py replace <stock SEG1> 592 PNG --raw -o build/radio/seg1.splash.bin`, then `verify` on the
+   result, **before** the long build — a picture that does not fit or has the wrong shape stops the run at once.
+   The stock segment is cut from the emulator's flash, which is byte-identical to the V1.11 updater's segment 1.
+2. `fvupdater.py --img build/radio/seg1.splash.bin` carries the segment into the updater (below).
+3. Prints **`IMAGE-OK`** beside `FIRMWARE-OK` and `DSP-OK`: TH-D74's own `extract_updater.py` decodes the
+   finished updater and its segment 1 is `cmp`'d against `seg1.splash.bin`. The usual "unchanged against
+   `ext_stock`" line is then printed only for the voice and font banks.
+
+The updater keeps its usual name; nothing in a file name says it carries a splash. Copy it to a name of its own
+before staging it, as with every image.
+
+### What `fvupdater.py --img SEG1.bin` checks
+
+Nothing is written unless all of these hold:
+
+* the file is exactly 0x60000 bytes, and is a sound bank by `fvlogo.py verify`'s own code (`fvlogo.problems`):
+  header words and both tables parse, every picture is one complete 8-bit PNG of colour type 0 or 3 with good
+  chunk CRCs and an IDAT that inflates, slot padding is 0xFF, the tail past the used size is erased;
+* the stock IMAGE DATA follows CB = CA = 16-bit little-endian word sum (V1.11: 0x0FC4);
+* the header words and both tables equal the stock ones, and **no byte outside picture 592's slot
+  (0x3AAFC–0x426FC) differs from stock** — the diff is one picture wide (section 4). A second changed picture,
+  a palette, the erased tail: all refused;
+* picture 592 keeps the stock 240 x 180;
+* only IMAGE DATA records, its CB / CA, `#FC` and the check-byte record and its CB / CA change (plus whatever
+  `--fw` and the DSP image change); the exe changes nowhere outside the firmware resource;
+* the finished copy is decoded again from scratch: IMAGE DATA is byte-identical to the input, its CA = CB = its
+  word sum, every other segment is what it was meant to be (stock unless `--fw` / the DSP image say otherwise),
+  `FC = CB(FIRMWARE) + CA(IMAGE DATA) + CA(DSP)` both in `#FC` and in the check-byte record at 0x200062, and
+  the decoded IMAGE DATA passes the slot check a second time.
+
+V1.11's header says `DL=0x58000` for IMAGE DATA, but its records cover the whole 0x60000 (`CL = EL = 0x60000`),
+so every byte of a new bank has a record to travel in; nothing is added and every line keeps its length. With
+the owner's art, CA goes from 0x0FC4 to 0x75A5 and the check bytes follow. `--img` given Kenwood's own segment
+reproduces Kenwood's updater byte for byte (`tests/test_fvupdater_img.py`).
+
+### Going back to Kenwood's splash
+
+**Any updater built without `--splash` carries Kenwood's own IMAGE DATA** and puts the stock splash back, as
+does Kenwood's stock updater. The splash touches no code, no DSP byte and no settings, so there is nothing else
+to undo.
+
+### Emulator proof (2026-12-22)
+
+An emulator flash was built the way the updater leaves the radio — every segment of the finished
+`--cwrx --splash` updater, decoded and laid at its own address over the emulator's flash — and booted: the
+owner's picture is on screen at 1.2 s with the stock opening message over it, and the normal main screen
+follows by 12 s. `tests/emu/b_gates.py --only BG1,TX-IDLE` on the same image: BG1 104 PASS / 0 FAIL, TX-IDLE
+7 / 0. The image differs from the same build without `--splash` only in 0x63AAFC–0x6426FC and the check bytes
+at 0x200062.
+
+The same build without `--splash`, made from this commit, is byte-identical to the one made from the commit
+before it (`982429d6…`, the WX2 image on the radio): output, updater and every segment.
 
 SPDX-License-Identifier: LicenseRef-BICAT-Proprietary  (c) 2026 Billy G. Alexander

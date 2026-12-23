@@ -311,13 +311,13 @@ Three faults in how `web/payload/` was filled, all fixed:
   user's to supply, so a distributed payload must have an empty table (`FV_CS_CSV=none`, `tools/fvcs.py` `EMPTY`).
 
 The payload is now built only by **`make web-payload`**: the release DSP module (`FVCWRX=1`, AMBE+2 included unless
-`FV_NO_AMBE2=1`), the ARM patch with `FV_CS_CSV=none`, then `tools/webrecord.py` writes `build/web/BUILD.json` -
+`FV_NO_AMBE2=1`), the ARM patch with `FV_CS_CSV=none FV_NXDN_CSV=none` (the NXDN table, 2026-12-22, is empty too), then `tools/webrecord.py` writes `build/web/BUILD.json` -
 commit, clean tree or not, DSP variant, AMBE+2 present, call-sign count, sha256 of every file - each **read from the
 build** (symbols in the module's map; the call-sign directory read out of `patch.bin`), not from the flags that were
 meant to produce it. `sync-payload.sh` and `--check` refuse a payload without that record, with a non-empty
 call-sign table, or with a non-release DSP module. The page shows the record (*built from*, *AMBE+2 coder*,
-*call-sign table*), and waiver 3 now says the payload contains the AMBE+2 coder. Web users get caller ID as DMR id
-numbers; call signs need a source build with their own RadioID file.
+*call-sign table*), and waiver 3 now says the payload contains the AMBE+2 coder. Web users get caller ID as DMR / NXDN
+id numbers; call signs need a source build with their own RadioID files (`user.csv`, `nxdn.csv`).
 
 Verified 2026-12-21 on commit `8bbc321`: `web/tests/test_fvweb.py` 24/24; `web/tests/test_browser.py` in headless
 Chromium, **55/55 with the real Kenwood V1.11 updater** (`--stock`): patched in the browser in 42 s, and the download
