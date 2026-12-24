@@ -186,3 +186,4 @@ table.sheet-t td.ini { font-family: ui-monospace, Menlo, Consolas, monospace; fo
 
 /* Copy diagnostics (diag.js) */
 #diag { max-width: 50rem; margin: 2rem auto 0; }
+#diag-text { width: 100%; font-family: monospace; font-size: .8rem; }

@@ -84,7 +84,7 @@
       '<p>Press the button, then paste the text into your report. It lists this page\'s build, your browser and ' +
       'any error the page has shown. It leaves out your call sign, ids and favourites, and nothing is sent anywhere.</p>' +
       '<p><button id="diag-copy" type="button" class="b2">Copy diagnostics</button> <span id="diag-state" class="note"></span></p>' +
-      '<textarea id="diag-text" readonly rows="10" style="width:100%;font-family:monospace;font-size:.8rem" hidden></textarea>' +
+      '<textarea id="diag-text" readonly rows="10" hidden></textarea>' +
       '<p class="note">Report it here: <a href="https://billytech.org/report/?project=th-d74" target="_blank" rel="noopener">billytech.org/report</a> ' +
       '(no account needed) or <a href="https://github.com/Billytech-org/frankenverter-th-d74/issues/new/choose" target="_blank" rel="noopener">on GitHub</a>. ' +
       'If the radio will not start, stop re-flashing: programming mode (hold PTT and 1 at power-on) and Kenwood\'s stock updater should bring it back.</p>';

@@ -7,6 +7,24 @@ Prepared 2026-12-20 against the pre-publication audit's must-fix list (M1-M13, r
 now resolved (`docs/LICENSE_DECISIONS.md`, *Owner's decisions, 2026-12-22*); the public home is
 https://github.com/Billytech-org/frankenverter-th-d74.
 
+## Refresh 2026-12-24 (source `b-mode` at `b6057ad`)
+
+Method as on 2026-12-23: `git show b6057ad:<path>` (never the working tree), merged file by file three ways (base
+`db07a5f`, ours = this tree, theirs = `b6057ad`); 2 conflicts (`docs/MANUAL.md`, `docs/QUICKREF.md`, the TCXO
+guide reference) resolved to `b6057ad`'s `docs/FREQ_OFFSET.md` pointer. Same exclusions as below.
+
+* **Added:** memory channels keep their talkgroup (merge `cc0e141`: `arm/patch/fv_picker.c`, `fv_menu.c`,
+  `src/fv_route.h`, `tests/emu/b_memch.py`, `b_table` T5/T5b, `b_dest`, `tests/pick_test.c`); the manuals (merge
+  `b6057ad`): `docs/FREQ_OFFSET.md`, `REPEATERS.md`, `PROGRAMMING_QUICKREF.md`, `DMR_CHANNELS_QUICKREF.md`, MANUAL
+  2.3c, QUICKREF, INSTALL_GUIDE, ROUTES; `tools/mkmanual.sh` renders the new quick references.
+* **Not here:** `HANDOFF.md`, `docs/STATUS.md` / `TODO.md`, the regenerated `cid3p_*` crops (still development-only),
+  the codeplug importer (branch `codeplug-import`, work in progress).
+* **Scrubbed in the new material:** `docs/REPEATERS.md`: the hotspot's name and two development-workspace paths to
+  the TCXO guide (now `docs/FREQ_OFFSET.md` §8).
+* `web/diag.js`: the textarea's inline style moved to `web/style.css` (the page's CSP blocked it; the browser
+  tests' "no console errors" check failed on it).
+* Scans and `make test`: see `RELEASE_NOTES_2026-12-24.md` and the release handoff.
+
 ## Refresh 2026-12-23 (source `b-mode` at `c10d90a`, plus `db07a5f`)
 
 Method as on 2026-12-22: `git archive c10d90a` (never the working tree), merged file by file three ways (base
