@@ -21,6 +21,11 @@ rules kept). Same exclusions as below.
   and their tests and emulator gates (development tools for the coming USB write, not on the page yet).
 * **Scrubbed in the new material:** `docs/CHANNELS_IMPORT.md` / `docs/WIZARD.md`: branch and handoff references,
   and the paths of the unpublished tools.
+* **Scans:** `gitleaks detect --redact --log-opts=--all` and `--no-git`: no leaks. The private-item list over the
+  tree, `git log -p main` and the new commits: 0 hits. Example identities in the new material: `N0PFXX`, `N0CALL`,
+  talkgroups / ids `3199997`-`3199999`. No RadioID data tracked.
+* **`make test` in a fresh clone** (mbelib-neo at the pin): exit 0, Python suite 570 OK / 37 skipped, selftest
+  ALL PASSED. Browser tests on `web/serve.py`: channels 19 ok, wizard 102/102, patcher 61 ok, USB write 41/41.
 
 ## Refresh 2026-12-24 (source `b-mode` at `b6057ad`)
 
