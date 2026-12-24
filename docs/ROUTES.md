@@ -166,7 +166,19 @@ convention). Note that commercial DMR direct mode commonly uses TS1, so the defa
 The route proposal above is what the *host* side uses. On the radio, the mode list on `F` + `[*MHz]` writes the
 same thing into the channel's own D-STAR route fields, so no new storage was needed:
 
-* `UR` = `CQCQCQ`;
+* `UR` = the mode's menu destination since memch (2026-12-23): `TG3100` / bare `3112345` (7-digit group) /
+  `P3112345` (private) from 651 / 662 / 672, the 691 call sign for M17, `CQCQCQ` for YSF or a blank talkgroup
+  (it was always `CQCQCQ` before, so Memory In lost the talkgroup and 651 decided at key-up);
+* **the rule:** a memory channel is a codeplug entry: its stored UR / RPT1 win at key-up and a Frank menu edit
+  never rewrites it. On the VFO, saving a route menu (651-653, 661, 662, 671, 672, 680, 690, 691) re-runs the
+  pick (fv_pick_follow, arm/patch/fv_picker.c) so the VFO's fields follow the menu;
+* **fixed vs heard at key-up (fvp_choose, src/fv_pick.h; measured 2026-12-23):** UR plays no part. A memory
+  channel's route (ARM runtime byte without FVP_RT_VFO) always wins over a call heard (b_memch M6, pick_test M6
+  rows). On the VFO a heard call wins only while the route is NOT `FVP_RT_PICKED`; a pick (list ENT / MODE key)
+  sets that bit and a channel change clears it (452ba68, 2026-12-17, after NXDN went to 65000 on the air). So
+  b_table T5 (pick, then hear YSF, PTT) has expected the pre-12-17 rule since that commit (b-mode has the same
+  code: A/B 71/5 on both, 2026-12-23); the memch UR change did not cause it. **Owner decided 2026-12-23 (A): keep
+  452ba68.** b_table T5 now expects the fresh pick to win, and T5b shows a heard call winning after a channel step.
 * `RPT1` = the mode and its parameters (`DMR2C1` and so on: the same short form the header hooks read);
 * `RPT2` = `FRANK  G`, the mark that says "this channel is Frank's".
 

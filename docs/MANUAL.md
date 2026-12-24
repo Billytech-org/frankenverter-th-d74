@@ -170,6 +170,31 @@ Choosing one row does the work of two steps: it switches band A to that mode **a
 destination — talkgroup into Menu 651 / 662 / 672, DG-ID into 680, callsign into 691. Nothing else moves:
 your ID, colour code, time slot, NAC, RAN and CAN are left exactly as they were.
 
+**A pick is written into the channel, so Memory In keeps it. [built]** (memch, 2026-12-23) Every pick from
+`FRANK MODE` (a mode row or a destination row) writes the whole route into band A's call fields: **RPT1** = mode
+and channel (`DMR1C3`, `P25F7E`, `NXD7`, `YSF12`, `M17C3`), **RPT2** = `FRANK  G`, and **UR** = the destination —
+`TG3100` (a 7-digit talkgroup is written as the bare number, `3199999`), `P3199999` for a private call, the 691
+call sign for M17 (`ALL`), `CQCQCQ` for YSF and when the mode's talkgroup is blank. **Memory In** (F, [MR] — the 2 key)
+stores all three, and a stored channel is a codeplug entry: **its own UR and RPT1 go on the air**, whatever Menus
+651–691 say later. Menu 651 / 662 / 672 / 691 is used only when the channel's UR is `CQCQCQ`.
+
+On the **VFO** the menus still steer: saving any route item (651 652 653 661 662 671 672 680 690 691) while
+band A's VFO carries a Frank pick re-runs the pick, so RPT1 and UR follow the menu at once. On a **memory
+channel** a menu edit changes nothing in the channel — a channel is a channel; to change it, pick again and
+Memory In over it (or edit it in Franken-Suite / CHIRP).
+
+**A call heard in another mode.** On the VFO, a pick you have **just made** outranks a call you hear: PTT goes out
+on your pick until you change channel or frequency. After that, a call heard in another mode is answered in its own
+mode for about 10 s, then the pick is back. **A stored memory channel always transmits as programmed**, whatever
+was heard. The first pick after plain D-STAR no longer writes the
+default colour code / NAC / RAN in place of yours (it did: an unsealed settings copy, fixed the same day).
+
+**On the image on the radio now (`PFX_SPLASH` and earlier)** a pick writes RPT1 and RPT2 but leaves UR at `CQCQCQ`, so a
+front-panel channel keeps its codes but not its talkgroup (Menu 651 / 662 / 672 decides at key-up), and the first
+pick after plain D-STAR stores the default codes: pick twice before Memory In. Channels written by CHIRP or loaded
+from a franklist Repeater List carry their own UR and work on every image.
+
+
 The cursor does not open at the top. It opens on **the destination already in use** — on your favourite's row
 if it is one of your favourites — so in DMR on 310 the list opens on `BM 310 Tac-310`: one list that behaves like
 a per-mode one. Failing that it opens on the current mode's first favourite, then its first built-in
@@ -259,6 +284,26 @@ The command carries your **Menu 610 My Callsign** and a neutral model byte (`0x2
 Yaesu radio). A restart disarms everything. Room lists, search and typed room numbers are later stages
 (`docs/WIRESX.md` §1.2).
 
+### 2.3c Memory channels and codeplugs
+
+A Frank channel is an ordinary memory channel whose D-STAR route fields hold the route: **RPT1** = mode and codes
+(`DMR2C1`, `DMR1C12`, `P25293`, `NXD1`, `YSF0`, `M17C0`), **UR** = destination (`TG3100`; a 7-digit group as the bare
+number, `3199999`; a private call `P` + up to 7 digits, `P3199999`), **RPT2** = `FRANK  G` (two spaces). At key-up the
+channel's route wins over Menus 651–691, which only fill blanks (measured in the emulator). Your ids (610, 650, 660,
+670) are global: there is one DMR id for the radio, not one per channel.
+
+| Way | How | Notes |
+|---|---|---|
+| Front panel | VFO, frequency, Shift / Offset, **F + [\*MHz]** pick, **F + [MR]** Memory In, **ENT** | the talkgroup is kept from the next image **[built]** |
+| CHIRP | edit RPT1, RPT2, UR on a DV channel | read the radio fresh before every write |
+| `tools/franklist.py` | CSV → Repeater List (Menu 812) and Callsign List (Menu 813); on the radio DR → Frank → mode → group | an import replaces the whole list; `--base` appends |
+| Codeplug importer on the website | coming | not available yet |
+| MCP-D74 | not checked whether it keeps the Frank block | back up with Menu 800 first |
+
+Converting a DMR codeplug, field by field, with worked hotspot and repeater examples: **`docs/DMR_CHANNELS_QUICKREF.md`**.
+One talkgroup per channel; RX group lists, admit criteria and TX contact lists have no equivalent. Repeater limits
+(TCXO first) are in §9 and `docs/REPEATERS.md`.
+
 ## 2.4 The mode badge **[radio]**
 
 Band A's mode tag names what the **next key-up** will be:
@@ -323,6 +368,10 @@ looks for digital settings. Reached with **[MENU]** and the three digits, like e
 and the stock settings use five, so five pages are left for five modes and the two whole-radio settings have to
 share one. They are on the first Frank page, which is the first place a user arrives.
 
+**A memory channel overrides the route menus.** A stored Frank channel's own RPT1 and UR (§2.3c) win at key-up; 651–653,
+661–662, 671–672, 680 and 690–691 only fill what the channel leaves blank. The ids (610, 650, 660, 670) and 654 / 655
+are global.
+
 ## 3.1 Every field
 
 | No. | Name | Editor | Range | Default | What it becomes on the air | Status |
@@ -382,8 +431,8 @@ stranded.
 
 # 4. Transmit frequency trim (Menu 655) **[air: no effect]**
 
-The radio is about **3 ppm low on both transmit and receive** (measured 2026-12-14, both directions
-independently). 3 ppm at 446 MHz is ~1.3 kHz, and the modes are not equally tolerant of it: DMR is the least
+Every radio's TCXO has its own error. The author's radio is about **3 ppm low on both transmit and receive**
+(measured 2026-12-14, both directions independently); yours will differ. 3 ppm at 446 MHz is ~1.3 kHz, and the modes are not equally tolerant of it: DMR is the least
 tolerant by a wide margin, which is a candidate explanation for DMR's 3.9 % BER against YSF's 0.4 % without
 needing a second cause.
 
@@ -392,7 +441,9 @@ adding a DC term to the two-point modulator. Range −1500…1500 Hz in 1 Hz ste
 which is not the same as `0`.
 
 The trim takes effect within a second of leaving the menu, which makes a three-point sweep three visits to a
-menu rather than three microSD round trips. `docs/TRIM.md` §7 is that sweep, and it has **not been run**.
+menu rather than three microSD round trips. `docs/TRIM.md` §7 is that sweep. It was run on 2026-12-18 and the trim
+**does not move the carrier on the air**: leave 655 blank. On a hotspot, sweep its `RXOffset` instead; on a repeater
+the only fix is the TCXO service adjustment. Both are in **`docs/FREQ_OFFSET.md`**.
 
 <div class="pagebreak"></div>
 
@@ -450,6 +501,10 @@ The short version:
 | **A reflector picked from the radio** | **680 = the DG-ID** | `dgidgateway`, one `[DGId=n]` block per destination |
 | BrandMeister (DMR) over YSF | mode YSF | `ysf2dmr`, real `Id`, real `Password`, `StartupDstId` = the talkgroup |
 
+**Hotspot offsets.** Start the hotspot at `RXOffset=0` and `TXOffset=0`, then sweep `RXOffset` in DMR while watching the
+dashboard BER (`docs/FREQ_OFFSET.md` §3). Each radio's TCXO error is its own: never copy another radio's number. A
+shared hotspot's `RXOffset` applies to every radio it hears (§5 of that file).
+
 Two things are worth knowing before you plan around this:
 
 * **Frank's voice is voice; WiresX is a separate press.** A real Fusion radio changes reflector by sending a WiresX
@@ -461,7 +516,7 @@ Two things are worth knowing before you plan around this:
   consequence is that a BrandMeister call can be made over YSF without touching DMR at all.
   `docs/YSF_BRANDMEISTER.md`. (This used to read "the mode this radio transmits best (YSF, 0.4 %) instead of
   the one it transmits worst (DMR, 3.9 %)". **As of 2026-12-17 that is no longer true**: with the hotspot's
-  `RXOffset` at its measured value DMR transmits at **0.1–0.2 %**, the cleanest of the five. The repack is still
+  `RXOffset` tuned to the author's radio DMR transmits at **0.1–0.2 %**, the cleanest of the five. The repack is still
   a repack and the route still works; it is simply no longer a way of avoiding DMR.)
 
 <div class="pagebreak"></div>
@@ -684,6 +739,12 @@ fail, one of the wrong size, and one that differs from Kenwood's anywhere outsid
 * **Nothing in this project transmits without a human pressing something** — PTT, or an explicitly armed CAT
   sequence with a timer.
 * Frank does not change power, deviation beyond the trim, frequency, or the bands the radio will transmit on.
+* **Repeaters are untested.** Every on-air result so far came through one simplex hotspot. The biggest limit is the
+  radio's own frequency error: a repeater cannot be offset to meet you, so a radio more than about 1 ppm off
+  (about 450 Hz on 70 cm) needs its TCXO adjusted before DMR, P25 or NXDN will work there (`docs/FREQ_OFFSET.md` §6,
+  §8). Also: one talkgroup and one DMR id per channel; on DMR the carrier is held through the other timeslot, which
+  blocks that slot's users; no busy check and no repeater wake-up handling; DMR slot timing is host-tested only;
+  receive follows the first slot it locks; P25 phase 1, NXDN48 and YSF V/D mode 2 only. `docs/REPEATERS.md`.
 
 <div class="pagebreak"></div>
 
@@ -973,10 +1034,10 @@ Honest list, in the order it matters. Revised 2026-12-20 with the `WX` image on 
    for P25: **10 of 10** key-ups `received RF end of voice transmission` (was 0 of 6).
 3. ~~**DMR mid-call receive missed ~70 % of bursts**~~ — **fixed and proven on the air** (2026-12-18): a call joined
    part-way decodes at 45–46 voice frames a second, the same as one heard from its start.
-4. **The radio transmits about 3 ppm low.** The hotspot is bent to meet it (`RXOffset=-1050`). Frank's digital
+4. **The author's radio transmits about 3 ppm low.** Its hotspot is offset to meet it. Frank's digital
    trim (Menu 655, §4) was measured on 2026-12-18 to have **no effect on the air**, so the only repair is the
-   service-mode TCXO adjustment (`TH-D74/manuals/TH-D74_TCXO_adjustment_guide.pdf`) — it needs the
-   radio opened and a 0.2 ppm counter. `dmr_tx_adj` (settings `+6`) is moot for the same reason.
+   service-mode TCXO adjustment (`docs/FREQ_OFFSET.md` §8) — it needs the radio opened and a 0.2 ppm counter.
+   Until a radio is within about 1 ppm, DMR, P25 and NXDN on a repeater are not expected to work (§9). `dmr_tx_adj` (settings `+6`) is moot for the same reason.
 5. **M17 transmits on the air; M17 RECEIVE does not.** The hotspot's modem firmware (2020) predates M17 and
    never keys an M17 transmission. A modem firmware update is the whole of the fix, on the hotspot.
 6. **Wires-X v1 is the minimum.** Status, Disconnect, Connect to four listed rooms and to favourite rooms. Deferred:
@@ -995,8 +1056,14 @@ Honest list, in the order it matters. Revised 2026-12-20 with the `WX` image on 
 12. **A rare key-up is cut short by the radio itself** (about one in eighteen: the radio sends one voice frame
     and stops). Six key-ups watched with an SDR on 2026-12-20 all transmitted on frequency and decoded at 0.0 %
     BER; the cause of the rare one is not known.
-13. **Dual receive is settled as no** for Frank (`docs/DUALRX.md`).
-14. ~~**CW receive and the contact log**~~ — done and on the radio since 2026-12-16 (§11, §12); the contact log's
+13. **Memory channels from the front panel keep their talkgroup only from the next image [built].** On the image on
+    the radio a Memory-In channel keeps its codes, not its talkgroup (§2.3). CHIRP and franklist channels already work.
+    A heard 7-digit talkgroup is shortened to 6 digits in the call's UR, so a channel built from RX History goes to
+    the wrong talkgroup (`docs/REPEATERS.md` §2.2).
+14. **Nothing has been keyed through a real repeater.** Frequency error (TCXO) first, then slot timing, wake-up and the
+    shared slot: §9 and `docs/REPEATERS.md`.
+15. **Dual receive is settled as no** for Frank (`docs/DUALRX.md`).
+16. ~~**CW receive and the contact log**~~ — done and on the radio since 2026-12-16 (§11, §12); the contact log's
     on-air S-meter check is still owed.
 
 <div class="pagebreak"></div>
@@ -1006,6 +1073,11 @@ Honest list, in the order it matters. Revised 2026-12-20 with the `WX` image on 
 | Document | Read it when |
 |---|---|
 | `docs/QUICKREF.md` | At the radio. One page, printable |
+| `docs/PROGRAMMING_QUICKREF.md` | Setting the radio and the hotspot up; memory channels and codeplugs. Printable |
+| `docs/DMR_CHANNELS_QUICKREF.md` | **Turning a DMR codeplug into memory channels.** One page, printable |
+| `docs/FREQ_OFFSET.md` | **High BER on DMR, P25, NXDN.** The frequency offset, the hotspot sweep, the TCXO adjustment |
+| `docs/REPEATERS.md` | **Before using a real repeater.** What limits Frank Mode there |
+| `docs/ROUTES.md` | The route fields (RPT1, UR, RPT2) and the card lists, in detail |
 | `docs/INSTALL_GUIDE.md` | **Installing Frank Mode.** The web wizard's eight steps with every page and radio screen, Black and White, and the way back |
 | `docs/STATUS.md` | **First.** One screen, present tense, what is true today (`docs/STATE.md` is the long reference) |
 | `docs/ARCHITECTURE.md` | Before assuming this is an ARM patch. It is not |
@@ -1038,8 +1110,8 @@ Honest list, in the order it matters. Revised 2026-12-20 with the `WX` image on 
 | DSP free | **1,081 bytes** in the image you flash (CW receiver build); 3,861 in the plain build |
 | DSP load | ~14 % busy; ~80 % free |
 | Audio block | 24 samples, 0.5 ms, at 48 kHz |
-| Radio frequency error | ~3 ppm low, transmit and receive |
-| Measured BER (hotspot `RXOffset=-1050`) | DMR 0.1–0.4 %, YSF 0.0–0.5 %, M17 0.2 %, P25 0.4–0.9 %, NXDN 1.0–1.7 % |
+| Radio frequency error | the author's radio: ~3 ppm low, transmit and receive (each radio differs) |
+| Measured BER (hotspot offset tuned to the author's radio) | DMR 0.1–0.4 %, YSF 0.0–0.5 %, M17 0.2 %, P25 0.4–0.9 %, NXDN 1.0–1.7 % |
 | PTT release hold | up to 0.65 s while Frank sends the end of the call |
 | CW detector window | 4 ms, about 250 Hz wide; 32 windows published at a time |
 | CW decoder poll | every 5 ms, against a 128 ms budget — the measured cliff is just under 100 ms |

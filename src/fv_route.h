@@ -157,16 +157,26 @@ static inline int fv_route_fmt_ur(char *o, uint32_t dst, int group)
 
 /* the route fields a pick of mode m writes (ARM picker): RPT1 = the mode's route string with the settings' channel
  * parameters (v1 timeslot; extension CC / NAC / RAN / DG-ID / CAN, their defaults when e is NULL), RPT2 = the Frank
- * mark, UR = CQCQCQ (the destination comes from the extension, so a stock D-STAR fallback stays clean). Each field
- * 8 characters, space padded, not terminated. */
+ * mark, UR = the mode's Frank-menu destination: TG<n> / P<n> (651 / 662 / 672) for DMR / P25 / NXDN, the 691 name
+ * for M17, CQCQCQ for YSF (its destination is the DG-ID in RPT1) and for a blank destination. The destination is
+ * IN the record so that Memory In stores it: a memory channel is a codeplug entry and its UR wins at key-up
+ * (memch 2026-12-23; before that the pick wrote CQCQCQ and Menu 651 decided at key-up, even on a stored channel).
+ * Each field 8 characters, space padded, not terminated. */
 static inline void fv_route_pick(const uint8_t *v1, const uint8_t *e, int m, char *ur, char *rpt1, char *rpt2)
 {
     char t[8];
     struct fvp_cfg c;
-    int n, i;
+    int n, i, k;
     if (m < FVP_DMR || m > FVP_M17) return;                 /* not a Frank mode: write nothing */
     fvp_parse(v1, e, &c);                                   /* a value out of range falls back to its default */
+    char u[9];
     n = fv_route_fmt(t, m, c.slot, c.cc, c.nac, c.ran, c.dgid, c.can);
-    for (i = 0; i < 8; i++) { rpt1[i] = i < n ? t[i] : ' '; ur[i] = "CQCQCQ  "[i]; rpt2[i] = FVP_MARK[i]; }
+    k = 0;
+    if (m <= FVP_NXDN && c.dst[m]) {
+        if (c.group[m] && c.dst[m] > 999999u) k = fv__rdec(u, 8, c.dst[m]);   /* TG + 7 digits is 9: bare = a group */
+        else if (c.group[m] || c.dst[m] <= 9999999u) k = fv_route_fmt_ur(u, c.dst[m], c.group[m]);
+    }                                                       /* P + 8 digits does not fit: CQCQCQ, 651 at key-up */
+    if (!k) k = fv__rput(u, 8, m == FVP_M17 && c.m17[0] ? c.m17 : "CQCQCQ");
+    for (i = 0; i < 8; i++) { rpt1[i] = i < n ? t[i] : ' '; ur[i] = i < k ? u[i] : ' '; rpt2[i] = FVP_MARK[i]; }
 }
 #endif

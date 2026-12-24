@@ -23,3 +23,4 @@ img { display: block; width: 40mm; height: auto; image-rendering: pixelated; mar
       border: 0.4pt solid #999; }
 figure { margin: 1.5mm 0; break-inside: avoid; }
 figcaption { font-size: 6pt; color: #333; text-align: center; margin: 0 6mm 1mm 6mm; }
+.pagebreak { break-after: page; }

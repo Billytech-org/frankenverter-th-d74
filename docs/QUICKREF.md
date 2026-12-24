@@ -40,6 +40,10 @@ YSF/M17 show the call sign they carry. Personal use only (RadioID's terms): do n
 Six rows visible, scrollbar on the right: 6 modes, up to 8 **favourites** (`*BM 3101 Alabama`), 112 built-in rows.
 The cursor opens on **the destination already in use** (a favourite first). One press sets the mode *and* writes its
 destination; IDs, colour code, slot, NAC, RAN, CAN untouched. `[…]` headings are labels: ENT does nothing.
+**Memory In keeps the pick [built]:** UR = `TG3100` / `3199999` (7-digit group) / `P3199999` / M17 call (`CQCQCQ` for YSF
+or a blank TG); a stored channel's own UR + RPT1 win at PTT, menus 651–691 do not change it. On the VFO a menu edit
+re-runs the pick. A fresh pick beats a heard call until a channel step; a memory channel always transmits as stored.
+Up to `PFX_SPLASH` a front-panel channel keeps the codes, not the TG. DMR codeplugs: `docs/DMR_CHANNELS_QUICKREF.md`.
 **The first word is the network [built]:** `BM` = BrandMeister DMR talkgroup · `YSF<n>` = YSF reflector via DG-ID n ·
 `WX` = Wires-X command (flashed `WX` image: `DMR …` rows, `[DMR …]` headings, `YSF0 XX-Alabama Link`).
 
@@ -137,7 +141,7 @@ x.adi` the log as ADIF · `fvmenu.py COM13 get|set|dump` the menus over USB (`do
 | 4 Full Reset | `[MENU] 9 9 9` ↓↓ (Full, not Partial) `ENT` → *Are you sure?* short `[A/B]` | 610 blank, 906 back to Black |
 | 5 Restore | `[MENU] 8 1 0` pick file `ENT` → *restart now* `[A/B]` | 610 and White come back |
 | 6 Settings | **Write over USB** (Chrome/Edge, main screen): plan old → new, tick, write; or settings file + `[MENU] 810` | stopped: write again, or 810 the backup |
-| 7 Hotspot | print the sheet; same CC / NAC / RAN; offsets start at 0 | |
+| 7 Hotspot | print the sheet; same CC / NAC / RAN; offsets start at 0, then sweep `RXOffset` | `docs/FREQ_OFFSET.md` |
 | 8 Check | **Connect and read**: PASS / FAIL per value | |
 
 **Way back:** `[MENU] 810` the step-2 backup; or power on holding **PTT + 1**, run Kenwood's stock updater, steps 4-5.
@@ -149,11 +153,11 @@ x.adi` the log as ADIF · `fvmenu.py COM13 get|set|dump` the menus over USB (`do
 | Key-up does nothing, no error | Menu 610 blank |
 | Hotspot shows your call, reflector silent | DG-ID ≠ 0 on a plain reflector path |
 | Hotspot hears nothing at all | `SelfOnly=1` — a silent reject |
-| DMR much worse than YSF | **Fixed 2026-12-17: it was the hotspot's `RXOffset`.** At −1050 DMR reads **0.1–0.2 %** BER, better than YSF. At −700 it was not demodulated at all. Set `RXOffset=-1050` |
+| DMR / P25 / NXDN much worse than YSF, high BER | the radio's frequency error (TCXO). Hotspot: sweep `RXOffset` from 0 in DMR (`docs/FREQ_OFFSET.md` §3); every radio has its own number, never copy one. Repeater: cannot be offset; over ~1 ppm needs the TCXO adjustment |
 | M17 never reaches the network | Hotspot modem firmware predates M17 |
 | YSF on DG-ID 0 goes nowhere | Since 2026-12-20 DG-ID 0 is the Wires-X room, unlinked until a CONNECT. Use `YSF1` for Alabama Link |
 | Wires-X: `WX no answer` though the hotspot acted | the flashed image: PTT still held when the answer came. Tap PTT and let go; fixed **[built]** |
-| Menu 655 TX Freq Trim changes nothing | Measured: it has no effect on the air on this radio. The fix for 3 ppm low is the TCXO adjustment (guide PDF in `TH-D74/manuals/`) |
+| Menu 655 TX Freq Trim changes nothing | Measured: it has no effect on the air on this radio. Leave it blank. The real fix is the TCXO adjustment (`docs/FREQ_OFFSET.md` §8) |
 | A key-up sends one frame and stops (rare, ~1 in 18) | Not off frequency (SDR-checked 2026-12-20). Cause unknown; key again |
 | Band A refuses DV | Band B holds DV or DR. Stock rule, one mode per radio |
 

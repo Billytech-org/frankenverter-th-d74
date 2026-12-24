@@ -187,9 +187,9 @@ def main():
         check(got == dmr_row, "D2 the cursor reached the DMR row (%d)" % got)
         check(tg == 310, "D2 and the pick wrote the talkgroup into the settings: Menu 651 reads %d" % tg)
         check(r1.strip() == "DMR2C1", "D2 the record's route says DMR, slot 2, colour code 1: RPT1 %r" % r1)
-        # UR is CQCQCQ for every Frank route by design (fv_route_pick, src/fv_route.h): RPT1 carries the mode
-        # and its parameters, RPT2 the FRANK mark, and the destination rides in the menu field just written.
-        check(ur.strip() == "CQCQCQ", "D2 and UR is the usual CQCQCQ - the destination is not in the record: %r" % ur)
+        # memch (2026-12-23): UR now carries the destination too (was CQCQCQ by design), so Memory In stores the
+        # talkgroup and a stored channel keeps it (fv_route_pick, src/fv_route.h; docs/ROUTES.md).
+        check(ur.strip() == "TG310", "D2 and UR carries the talkgroup, TG310: %r" % ur)
         check(r.astat()["dest_picks"] == 1, "D2 dest_picks counted exactly one destination pick")
         r.shot("m59_dest_dmr" + a.suffix)
 

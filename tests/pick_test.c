@@ -145,6 +145,12 @@ int main(int argc, char **argv)
     CHECK(o.how == FVP_HEARD && o.mode == FVP_YSF, "picked means nothing with no route: Auto still answers");
     in = (struct fvp_in){ FVP_P25, FVP_RT_PICKED, FVP_YSF, FVP_YSF }; o = fvp_choose(&in);
     CHECK(o.how == FVP_ROUTE && o.mode == FVP_P25, "on a memory the route won already; picked changes nothing");
+    /* b_memch M6 (owner, 2026-12-23): a memory channel's route is fixed - a call heard within 10 s does not take it,
+     * whether the channel was recalled (not picked) or picked over and stored */
+    in = (struct fvp_in){ FVP_DMR, 0, 0, FVP_YSF }; o = fvp_choose(&in);
+    CHECK(o.how == FVP_ROUTE && o.mode == FVP_DMR, "M6 memory DMR, YSF heard: the channel, DMR");
+    in = (struct fvp_in){ FVP_DMR, 0, FVP_YSF, FVP_DSTAR }; o = fvp_choose(&in);
+    CHECK(o.how == FVP_ROUTE && o.mode == FVP_DMR, "M6 memory DMR, D-STAR heard: the channel, not stock");
     in = (struct fvp_in){ FVP_NXDN, FVP_RT_VFO | FVP_RT_PICKED, 0, 0 }; o = fvp_choose(&in);
     CHECK(o.how == FVP_ROUTE && o.mode == FVP_NXDN, "picked with nothing heard: the route, as before");
 
@@ -300,6 +306,25 @@ int main(int argc, char **argv)
     struct fv_route rr;
     fv_route_pick(v1, e, FVP_NXDN, ur, r1, r2);
     CHECK(fv_route_parse(r1, r2, ur, &rr) == 1 && rr.mode == FVP_NXDN && rr.ran == 1 && !rr.dest, "round trip");
+    /* UR = the menu's destination (memch 2026-12-23: Memory In has to store it) */
+    fvp_ext_defaults(e); e[FVP_E_CC] = 3; fvp_put(e + FVP_E_DMR_TG, 4, 3100); fvp_put(e + FVP_E_P25_TG, 2, 10200);
+    fvp_put(e + FVP_E_NXDN_TG, 2, 5); fvp_ext_seal(e);
+    fv_route_pick(v1, e, FVP_DMR, ur, r1, r2);  CHECK(!memcmp(ur, "TG3100  ", 8) && !memcmp(r1, "DMR1C3  ", 8), "DMR UR %.8s", ur);
+    CHECK(fv_route_parse(r1, r2, ur, &rr) == 1 && rr.dest && rr.group && rr.dst == 3100 && rr.cc == 3, "DMR round trip");
+    fv_route_pick(v1, e, FVP_P25, ur, r1, r2);  CHECK(!memcmp(ur, "TG10200 ", 8), "P25 UR %.8s", ur);
+    fv_route_pick(v1, e, FVP_NXDN, ur, r1, r2); CHECK(!memcmp(ur, "TG5     ", 8), "NXDN UR %.8s", ur);
+    fv_route_pick(v1, e, FVP_YSF, ur, r1, r2);  CHECK(!memcmp(ur, "CQCQCQ  ", 8), "YSF UR stays CQCQCQ");
+    fv_route_pick(v1, e, FVP_M17, ur, r1, r2);  CHECK(!memcmp(ur, "ALL     ", 8), "M17 UR = 691 (default ALL) %.8s", ur);
+    for (int i = 0; i < 8; i++) e[FVP_E_M17_DST + i] = (uint8_t)"N0CALL B"[i];
+    fvp_put(e + FVP_E_DMR_TG, 4, 3112345u | 0x80000000u); fvp_ext_seal(e);
+    fv_route_pick(v1, e, FVP_DMR, ur, r1, r2);  CHECK(!memcmp(ur, "P3112345", 8), "DMR private UR %.8s", ur);
+    CHECK(fv_route_parse(r1, r2, ur, &rr) == 1 && !rr.group && rr.dst == 3112345, "private round trip");
+    fv_route_pick(v1, e, FVP_M17, ur, r1, r2);  CHECK(!memcmp(ur, "N0CALL  ", 8), "M17 UR (691 up to its first space) %.8s", ur);
+    fvp_put(e + FVP_E_DMR_TG, 4, 3112345u); fvp_ext_seal(e);
+    fv_route_pick(v1, e, FVP_DMR, ur, r1, r2);  CHECK(!memcmp(ur, "3112345 ", 8), "7-digit TG: bare number %.8s", ur);
+    CHECK(fv_route_parse(r1, r2, ur, &rr) == 1 && rr.group && rr.dst == 3112345, "bare TG round trip");
+    fvp_put(e + FVP_E_DMR_TG, 4, 16000000u | 0x80000000u); fvp_ext_seal(e);
+    fv_route_pick(v1, e, FVP_DMR, ur, r1, r2);  CHECK(!memcmp(ur, "CQCQCQ  ", 8), "8-digit private does not fit: CQCQCQ");
     fvp_ext_defaults(e); e[FVP_E_DGID] = 12; fvp_ext_seal(e);
     fv_route_pick(v1, e, FVP_YSF, ur, r1, r2);
     CHECK(!memcmp(r1, "YSF12   ", 8) && !memcmp(r2, "FRANK  G", 8), "YSF pick");

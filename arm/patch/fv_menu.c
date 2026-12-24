@@ -77,7 +77,8 @@ static void fv_edit_begin(void)                      /* every editor entry (get/
     fvp_v1_repair(m_v1);
     if (!fvp_ext_ok(m_e)) fvp_ext_defaults(m_e);
 }
-static void fv_edit_end(void) { fv_settings_save(m_v1, m_e); }
+void fv_pick_follow(void);                           /* fv_picker.c: the VFO's Frank pick follows the menu */
+static void fv_edit_end(void) { fv_settings_save(m_v1, m_e); fv_pick_follow(); }
 
 /* ---------------------------------------------------------------- number items (u16 editor; Step 1 (g)/(h)/(k)) */
 #define NUM_ITEM(name, rd, wr)  /* set() takes the value alone, already a byte (Step 1 (k)) */              \

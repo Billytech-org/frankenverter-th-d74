@@ -25,4 +25,7 @@ render() {                       # render <STEM> <css> [extra pandoc args...]
 
 render MANUAL   css/manual.css   --toc --toc-depth=2
 render QUICKREF css/quickref.css
+render PROGRAMMING_QUICKREF css/quickref.css
+render DMR_CHANNELS_QUICKREF css/quickref.css
 render INSTALL_GUIDE css/manual.css --toc --toc-depth=1
+render FREQ_OFFSET css/manual.css

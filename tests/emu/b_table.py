@@ -137,13 +137,25 @@ def main():
         check(has_id(out, "DMR", DMR_ID, DMR_TG) and pb["key_how"] == 1,
               f"T4 the pick transmits DMR {DMR_ID} -> TG{DMR_TG}: pub {pb}")
 
-        # T5 a call heard wins over the pick while it is recent
+        # T5 a FRESH pick outranks a heard call until the channel changes (452ba68, 2026-12-17, the owner's on-air
+        # fault: NXDN went to 65000 and a call logged YSF under an M17 badge). Owner confirmed 2026-12-23 (decision A).
         t_ysf = time.time()
         r.call(YSF, seconds=12)
         r.squelch(False)
-        badge(r, f"t5_before{tag}", "YSF")
+        badge(r, f"t5_before{tag}", "DMR")
         out, hr, dl, pb = ptt(r, f"t5{tag}", mic)
-        check(pb["key_how"] == 2 and pb["key_mode"] == 4, f"T5 the heard call wins: pub {pb}")
+        check(has_id(out, "DMR", DMR_ID, DMR_TG) and pb["key_how"] == 1,
+              f"T5 a fresh pick outranks the heard call: pub {pb}")
+
+        # T5b after a channel change the pick is no longer fresh: a heard call wins while it is recent
+        b_badge.wait_audio_end(r, YSF, t_ysf)
+        chan_step(r)
+        t_ysf = time.time()
+        r.call(YSF, seconds=12)
+        r.squelch(False)
+        badge(r, f"t5b_before{tag}", "YSF")
+        out, hr, dl, pb = ptt(r, f"t5b{tag}", mic)
+        check(pb["key_how"] == 2 and pb["key_mode"] == 4, f"T5b after a channel step the heard call wins: pub {pb}")
 
         # T6 a channel change brings the pick back (again: after the call file has played out)
         b_badge.wait_audio_end(r, YSF, t_ysf)

@@ -399,7 +399,8 @@ void fv_pick_apply(int b, int m, uint8_t *v1, uint8_t *e)
         if (vfo && !fvp_is_mark(r2)) {                         /* first Frank pick: keep the D-STAR route         */
             if (!eok) fvp_ext_defaults(e);
             for (int i = 0; i < 8; i++) { saved[i] = (uint8_t)ur[i]; saved[8 + i] = (uint8_t)r1[i]; saved[16 + i] = (uint8_t)r2[i]; }
-            save = 1;
+            fvp_ext_seal(e);                                   /* e changed: without this fv_route_pick read it as */
+            save = 1;                                          /* invalid and wrote the DEFAULT CC/NAC/RAN (M1)    */
         }
         fv_route_pick(v1, eok || save ? e : 0, m, ur, r1, r2);
     }
@@ -413,6 +414,24 @@ void fv_pick_apply(int b, int m, uint8_t *v1, uint8_t *e)
     fv_rt_refresh(b);
     /* LAST, and after any kw_vfo_save above: saving the VFO can run the channel hook, which clears this bit. */
     fv_rt_picked(b, m != FVP_NONE);
+}
+
+/* A Frank menu edit was saved (fv_menu.c fv_edit_end). If band A is on the VFO and carries a Frank pick, the pick
+ * is re-run, so RPT1 / UR follow 651 / 652 / 653 / 661 / 662 / 671 / 672 / 680 / 690 / 691 as they did when the
+ * destination came from the menu at key-up. Only when the route actually changes (a 650 or trim edit writes
+ * nothing). A MEMORY CHANNEL IS NEVER TOUCHED: its stored route is a codeplug entry (docs/ROUTES.md); a recalled
+ * channel's working copy is left as the channel says. */
+void fv_pick_follow(void)
+{
+    uint8_t v1[FVP_V1_LEN], e[FVP_EXT_LEN];
+    char ur[8], r1[8], r2[8], nu[8], n1[8], n2[8];
+    int m, same = 1;
+    if (!fv_on_vfo(0) || (m = fv_route_mode(0)) == FVP_NONE) return;
+    fv_settings_load(v1, e);
+    fv_rec_read(KW_WORK(0), ur, r1, r2);
+    fv_route_pick(v1, fvp_ext_ok(e) ? e : 0, m, nu, n1, n2);
+    for (int i = 0; i < 8; i++) if (ur[i] != nu[i] || r1[i] != n1[i]) same = 0;
+    if (!same) fv_pick_apply(0, m, v1, e);
 }
 
 /* Apply mode idx to band A and tell the user what is missing for it. Shared by the picker's ENT (close = 1: the

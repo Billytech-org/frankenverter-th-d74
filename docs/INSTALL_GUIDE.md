@@ -358,10 +358,11 @@ What each row is for:
 | **NXDN ID, NXDN RAN, NXDN Startup Host** | The NXDN id and RAN (Menu 671) must match the radio. The startup host is your first NXDN favourite. |
 | **RX Offset / TX Offset** | Start both at 0. |
 
-**About the offsets.** Every radio's reference oscillator is a little off, and DMR, P25 and NXDN suffer from it more
-than FM does. Start with `RXOffset=0` and `TXOffset=0`. Key up in DMR and watch the hotspot dashboard's BER. If it is
-high, change `RXOffset` and key up again until it drops. The author's radio needs `RXOffset=-1050`. Yours will need its
-own number: do not copy anyone else's.
+**About the offsets.** Every radio's reference oscillator (the TCXO) is a little off, and DMR, P25 and NXDN suffer
+from it more than FM, D-STAR or YSF do. Start with `RXOffset=0` and `TXOffset=0`. Key up in DMR and watch the hotspot
+dashboard's BER. If it is high, change `RXOffset` by about 150 and key up again, in both directions, until it drops.
+Your radio needs its own number: do not copy anyone else's. The full method, with an example sweep, is in
+`docs/FREQ_OFFSET.md` §3. Menu 655 TX Freq Trim has no effect on the air: leave it blank.
 
 **What can go wrong**
 
@@ -369,7 +370,8 @@ own number: do not copy anyone else's.
 |---|---|
 | The hotspot shows nothing when you key up | Check the colour code (DMR), NAC (P25) or RAN (NXDN) against the radio, then the offsets. |
 | Your call sign shows, the reflector stays silent (YSF) | The DG-ID (Menu 680) does not lead to that reflector on the hotspot. See `docs/YSF_ROUTING.md`. |
-| BER high on DMR, P25, NXDN; YSF fine | Adjust `RXOffset`. |
+| BER high on DMR, P25, NXDN; YSF fine | Sweep `RXOffset` (`docs/FREQ_OFFSET.md` §3). |
+| DMR calls split in two or three, or "transmission lost" | The same: the frequency offset. |
 
 ---
 
@@ -383,6 +385,21 @@ a table of each value from step 1 against the radio: **PASS** or **FAIL**.
 A **FAIL** row names the value that differs. Go back to step 6 and write again, or fix that one item in its menu.
 
 Then try one key-up per mode against your hotspot.
+
+---
+
+## Going on a repeater
+
+A hotspot can be moved to meet your radio. A repeater cannot. Before you try DMR, P25 or NXDN on a repeater:
+
+1. **Measure your radio's error first** with the hotspot sweep (`docs/FREQ_OFFSET.md` §3). If it is more than about
+   1 ppm (about 450 Hz on 70 cm), expect high BER or no decode on the repeater. The fix is the radio's TCXO service
+   adjustment (`docs/FREQ_OFFSET.md` §8), not a setting.
+2. **Program one memory channel per talkgroup**: frequency, Shift and Offset, RPT1 = slot and colour code (`DMR1C3`),
+   UR = the talkgroup, RPT2 = `FRANK  G`. `docs/DMR_CHANNELS_QUICKREF.md` maps a DMR codeplug onto these fields.
+3. **Listen first.** Frank does not check for a busy channel, and while you transmit on DMR it holds the carrier
+   through the other timeslot.
+4. Frank Mode has not been keyed through a real repeater yet. The known limits are in `docs/REPEATERS.md`.
 
 ---
 
