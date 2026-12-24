@@ -17,7 +17,7 @@ Checked:
     and it stays off with a backup but without the waivers or the firmware;
   4 step 6's settings file: downloaded through the browser, decoded on the host with the radio-side decoders to
     exactly the entered values, byte diff against the backup inside the written fields only;
-  5 step 7's sheet carries the ids and the offset warning;
+  5 step 8's sheet carries the ids and the offset warning;
   6 no request leaves the origin, every request is a GET without a body, nothing is stored (cookies, local and
     session storage, IndexedDB), no console errors;
   7 a browser without WebSerial: "Fill from my radio" is off and says why, the settings file still works.
@@ -220,9 +220,9 @@ def main():
         try:
             print("[1] load")
             page.goto(a.url, wait_until="load")
-            check(page.locator("nav#steps li").count() == 8, "the step list names eight steps")
+            check(page.locator("nav#steps li").count() == 9, "the step list names nine steps")
             for s in ("st-1", "st-2", "st-3", "s-need", "s-waivers", "s-file", "s-run", "s-after", "st-4", "st-5",
-                      "st-6", "st-7", "s-radio"):
+                      "st-6", "st-7", "st-8", "s-radio"):
                 check(page.locator("#" + s).count() == 1, f"section #{s} is on the page")
             check(page.locator("#go").is_disabled() and page.locator("#f-make").is_disabled(),
                   "Patch and Make my settings file are off at the start")
@@ -409,7 +409,7 @@ def main():
                 with open(f["full"], "rb") as fh:
                     verify_file(new, fh.read(), "full (Frank blocks already there)")
 
-            print("\n[7] step 7: the hotspot sheet")
+            print("\n[7] step 8: the hotspot sheet")
             sheet = page.locator("#h-sheet").inner_text()
             for want in ("[General] Callsign=N0CALL", "[General] Id=3112345", "[NXDN] Id=1234", "[DMR] ColorCode=1",
                          "P25 Startup Host\t10200", "NXDN Startup Host\t65000", "RXOffset=0", "for your radio",
@@ -417,7 +417,7 @@ def main():
                 check(want in sheet, f"the sheet carries {want!r}")
             check(str(DMR & 0xFFFF) not in sheet, "the sheet never shows the DMR id cut to 16 bits")
             check(page.locator("#h-print").is_enabled(), "Print this sheet is there")
-            shoot(page, a.shots, "light_7_sheet", "#st-7")
+            shoot(page, a.shots, "light_7_sheet", "#st-8")
             for s in ("st-4", "st-5"):
                 shoot(page, a.shots, f"light_{s[-1]}_{'reset' if s == 'st-4' else 'restore'}", "#" + s)
             set_waivers(page, True)
@@ -458,7 +458,7 @@ def main():
                 shoot(dp, a.shots, "dark_5_restore", "#st-5")
                 make_file(dp, work, "dark")
                 shoot(dp, a.shots, "dark_6_file", "#st-6")
-                shoot(dp, a.shots, "dark_7_sheet", "#st-7")
+                shoot(dp, a.shots, "dark_7_sheet", "#st-8")
                 dctx.close()
 
             print("\n[10] a browser without WebSerial (Firefox, Safari): the file route still works")

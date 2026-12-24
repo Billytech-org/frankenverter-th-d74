@@ -1,0 +1,8 @@
+"No.","Channel Name","Receive Frequency","Transmit Frequency","Channel Type","Transmit Power","Band Width","CTCSS/DCS Decode","CTCSS/DCS Encode","Contact","Contact Call Type","Contact TG/DMR ID","Radio ID","Busy Lock/TX Permit","Color Code","Slot","Scan List","Receive Group List","AES Digital Encryption"
+"1","N0PFXX TG91","438.50000","431.10000","D-Digital","High","12.5K","Off","Off","Worldwide","Group Call","91","N0PFXX","Always","1","1","None","None","Normal Encryption"
+"2","N0PFXX Local 2","438.50000","431.10000","D-Digital","High","12.5K","Off","Off","Local","Group Call","","N0PFXX","Always","1","2","None","Local RX","Normal Encryption"
+"3","N0PFXX Parrot","438.50000","431.10000","D-Digital","High","12.5K","Off","Off","Parrot","Private Call","9990","N0PFXX","Always","1","2","None","None","Normal Encryption"
+"4","Simplex FM","145.55000","145.55000","A-Analog","High","25K","Off","Off","","","","N0PFXX","Always","1","1","None","None","Normal Encryption"
+"5","N0PFXX FM Rpt","147.24000","147.84000","A-Analog","High","25K","100.0","100.0","","","","N0PFXX","Always","1","1","None","None","Normal Encryption"
+"6","Cross band bad","438.50000","145.10000","D-Digital","High","12.5K","Off","Off","Worldwide","Group Call","91","N0PFXX","Always","1","1","None","None","Normal Encryption"
+"7","All call bad","438.50000","431.10000","D-Digital","High","12.5K","Off","Off","All","All Call","16777215","N0PFXX","Always","1","1","None","None","Normal Encryption"

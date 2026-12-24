@@ -43,7 +43,7 @@ destination; IDs, colour code, slot, NAC, RAN, CAN untouched. `[…]` headings a
 **Memory In keeps the pick [built]:** UR = `TG3100` / `3199999` (7-digit group) / `P3199999` / M17 call (`CQCQCQ` for YSF
 or a blank TG); a stored channel's own UR + RPT1 win at PTT, menus 651–691 do not change it. On the VFO a menu edit
 re-runs the pick. A fresh pick beats a heard call until a channel step; a memory channel always transmits as stored.
-Up to `PFX_SPLASH` a front-panel channel keeps the codes, not the TG. DMR codeplugs: `docs/DMR_CHANNELS_QUICKREF.md`.
+Up to `PFX_SPLASH` a front-panel channel keeps the codes, not the TG. DMR codeplugs: wizard step 7, `docs/DMR_CHANNELS_QUICKREF.md`.
 **The first word is the network [built]:** `BM` = BrandMeister DMR talkgroup · `YSF<n>` = YSF reflector via DG-ID n ·
 `WX` = Wires-X command (flashed `WX` image: `DMR …` rows, `[DMR …]` headings, `YSF0 XX-Alabama Link`).
 
@@ -141,8 +141,9 @@ x.adi` the log as ADIF · `fvmenu.py COM13 get|set|dump` the menus over USB (`do
 | 4 Full Reset | `[MENU] 9 9 9` ↓↓ (Full, not Partial) `ENT` → *Are you sure?* short `[A/B]` | 610 blank, 906 back to Black |
 | 5 Restore | `[MENU] 8 1 0` pick file `ENT` → *restart now* `[A/B]` | 610 and White come back |
 | 6 Settings | **Write over USB** (Chrome/Edge, main screen): plan old → new, tick, write; or settings file + `[MENU] 810` | stopped: write again, or 810 the backup |
-| 7 Hotspot | print the sheet; same CC / NAC / RAN; offsets start at 0, then sweep `RXOffset` | `docs/FREQ_OFFSET.md` |
-| 8 Check | **Connect and read**: PASS / FAIL per value | |
+| 7 Channels | optional: CPS CSV files (Anytone, OpenGD77, CHIRP) → tick, order, group → `.d74` → `[MENU] 810`, power-cycle | 500-999 only; FM unticked; group names: `[MENU] 201` (810 skips them) |
+| 8 Hotspot | print the sheet; same CC / NAC / RAN; offsets start at 0, then sweep `RXOffset` | `docs/FREQ_OFFSET.md` |
+| 9 Check | **Connect and read**: PASS / FAIL per value | |
 
 **Way back:** `[MENU] 810` the step-2 backup; or power on holding **PTT + 1**, run Kenwood's stock updater, steps 4-5.
 

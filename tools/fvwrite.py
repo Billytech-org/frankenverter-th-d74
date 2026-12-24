@@ -106,6 +106,57 @@ class WritePort:
         setattr(self._port, name, value)
 
 
+# ---- channel writes (wizard step 7, docs/CHANNELS_IMPORT.md section 5) ------------------------------------------
+# A separate session from the FK P one. web/writeguard.js carries the same three constants (channelGuard).
+CHANNEL_READ = "ME ([0-9]{3})"
+CHANNEL_WRITE = "ME ([0-9]{3}),([^\\r]*)"
+CHANNEL_MIN_FIELDS = 21
+_CH_READ = re.compile(CHANNEL_READ)
+_CH_WRITE = re.compile(CHANNEL_WRITE)
+
+
+class ChannelPort(WritePort):
+    """Wraps a transport for ONE channel write session, built from the plan's exact `ME nnn,...` lines. write()
+    passes an allowed read, `ME nnn` for a planned number, or the planned line itself; everything else (FK P
+    included) raises fvread.WriteRefused before a byte goes out."""
+
+    def __init__(self, port, lines):
+        planned = {}
+        for line in lines:
+            m = _CH_WRITE.fullmatch(line)
+            if not m:
+                raise fvread.WriteRefused("%r is not a channel write: refused, nothing sent" % (line,))
+            n = int(m.group(1))
+            if len(m.group(2).split(",")) < CHANNEL_MIN_FIELDS:
+                raise fvread.WriteRefused("the plan's line for channel %03d is too short to be a whole channel: "
+                                          "refused, nothing sent" % n)
+            if n in planned:
+                raise fvread.WriteRefused("channel %03d is planned twice: refused, nothing sent" % n)
+            planned[n] = line
+        object.__setattr__(self, "_port", port)
+        object.__setattr__(self, "offsets", frozenset())
+        object.__setattr__(self, "channels", planned)
+        object.__setattr__(self, "sent", [])
+
+    def allowed(self, line):
+        if fvread.allowed(line):
+            return True
+        m = _CH_READ.fullmatch(line)
+        if m:
+            return int(m.group(1)) in self.channels
+        m = _CH_WRITE.fullmatch(line)
+        return bool(m) and self.channels.get(int(m.group(1))) == line
+
+
+def channel_guard(radio, lines):
+    """Put the channel-session guard between a fkcat.Radio and its transport (replacing any other guard)."""
+    port = radio.s
+    while isinstance(port, (fvread.ReadOnlyPort, WritePort)):
+        port = port._port
+    radio.s = ChannelPort(port, lines)
+    return radio
+
+
 def write_guard(radio, offsets):
     """Put the write-session guard between a fkcat.Radio and its transport (replacing a read-only one)."""
     port = radio.s

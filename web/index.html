@@ -38,7 +38,8 @@
     <li><a href="#st-4">Full reset</a></li>
     <li><a href="#st-5">Restore</a></li>
     <li><a href="#st-6">Your settings into the radio</a> <span class="st" id="nav-6"></span></li>
-    <li><a href="#st-7">Hotspot sheet</a></li>
+    <li><a href="#st-7">Channels</a> <span class="st" id="nav-7"></span></li>
+    <li><a href="#st-8">Hotspot sheet</a></li>
     <li><a href="#s-radio">Check (read only)</a></li>
   </ol>
   <p class="note"><a href="#s-does">What this download does and does not do</a>, before you start.</p>
@@ -76,7 +77,7 @@
 <section id="st-1" class="step">
   <h2><span class="n">1</span> Your details</h2>
   <p>Your call sign and the ids each mode transmits. They are checked here, in the page; they go into the radio in
-  step 6 and onto the hotspot sheet in step 7.</p>
+  step 6, and onto the hotspot sheet in step 8.</p>
   <p class="fill-row">
     <button id="d-fill" type="button" class="b2">Fill from my radio</button>
     <span id="d-fill-state" class="note">Reads the radio over USB (Chrome or Edge, radio on the main screen). Read only: it writes nothing.</span>
@@ -419,7 +420,7 @@
     <h3>Written</h3>
     <p id="u-done-msg"></p>
     <ul id="u-done-state" class="checks"></ul>
-    <p>Now <strong>step 8</strong>: read the radio and check every value against step 1.</p>
+    <p>Now <strong>step 9</strong>: read the radio and check every value against step 1.</p>
     <details><summary>Bytes written</summary><pre id="u-log" class="mono small"></pre></details>
   </div>
   <div id="f-error" class="rp-error" hidden><h3>No settings file</h3><p id="f-err-msg"></p></div>
@@ -435,9 +436,60 @@
   </div>
 </section>
 
-<!-- ================================================================== STEP 7: hotspot sheet -->
+<!-- ================================================================== STEP 7: channels (docs/CHANNELS_IMPORT.md) -->
 <section id="st-7" class="step">
-  <h2><span class="n">7</span> Hotspot sheet</h2>
+  <h2><span class="n">7</span> Channels <span class="sub">optional</span></h2>
+  <p>Bring the DMR channels you already have into the radio's memory. Pick the CSV files your CPS exports (Anytone:
+  <code>Channel.CSV</code>, <code>TalkGroups.CSV</code>, <code>Zone.CSV</code>; OpenGD77: <code>Channels.csv</code>,
+  <code>Contacts.csv</code>, <code>Zones.csv</code>; CHIRP; or <a id="c-tpl" download="frank_channels.csv">our
+  template</a>), several at once. They are read here, in this tab; nothing is uploaded. Each DMR channel becomes a
+  DV memory with its Frank route (colour code and slot in RPT1, talk group in UR). Not needed? Go on to step 8.</p>
+  <p><label>CSV files <input type="file" id="c-files" accept=".csv,.CSV,text/csv" multiple></label>
+  <label><input type="checkbox" id="c-analogue"> tick all analogue (FM) channels</label></p>
+  <ul id="c-report" class="checks"></ul>
+  <div id="c-work" hidden>
+    <p id="c-block" class="note">The channels go into the Frank block, memory channels 500-999 (500 at most).
+    Channels 0-499 are never touched. A channel already in 500-999 that an imported row lands on is replaced (untick
+    "replace" to step over it instead); the other channels in 500-999 are kept as they are.
+    FM rows are imported but unticked: tick the ones you want.</p>
+    <p><label>First channel number <input type="number" id="c-start" min="500" max="999" placeholder="500"></label>
+    <label><input type="checkbox" id="c-overwrite" checked> replace channels already in 500-999</label>
+    <button id="c-sort-g" type="button" class="b2">Sort by group</button>
+    <button id="c-sort-n" type="button" class="b2">Sort by name</button>
+    <button id="c-sort-f" type="button" class="b2">Sort by frequency</button></p>
+    <h3>Groups</h3>
+    <p class="note">The TH-D74 has 30 memory groups (0-29). Each zone goes to one group; give two zones the same number
+    to merge them. A channel in several zones goes to its first zone. The groups your channels use get their
+    name written into the file (Menu 201 "Group Name": 16 characters at most); the other groups and their names are
+    left alone. The radio's Menu 810 does not load group names (measured): the channels go in, the names stay as they
+    were. Set them in Menu 201, or wait for Write over USB (coming).</p>
+    <table class="sheet-t"><thead><tr><th>Zone</th><th>Group</th></tr></thead><tbody id="c-groups"></tbody></table>
+    <table class="sheet-t" id="c-gnames-t"><thead><tr><th>Group</th><th>Name on the radio</th><th>Now</th><th>Notes</th></tr></thead>
+    <tbody id="c-gnames"></tbody></table>
+    <p id="c-gerr" class="bad"></p>
+    <h3>Channels</h3>
+    <p id="c-sum"></p>
+    <table class="sheet-t" id="c-table">
+      <thead><tr><th>Use</th><th>Ch</th><th>Name</th><th>RX MHz</th><th>TX MHz</th><th>Mode</th><th>Route</th><th>Group</th>
+      <th>Order</th><th>Notes</th></tr></thead>
+      <tbody id="c-rows"></tbody>
+    </table>
+    <p><button id="c-make" type="button">Make the .d74 with these channels</button>
+    <a id="c-csv" class="dl" download="frank_channels_result.csv">Download the result as CSV</a>
+    <span id="c-gate" class="gate"></span></p>
+    <div id="c-done" class="okbox" hidden>
+      <h3>Your channels file</h3>
+      <p><a id="c-dl" class="dl" download>Download <span id="c-dl-name"></span></a></p>
+      <p id="c-done-msg"></p>
+    </div>
+    <p class="note" id="c-usb-note">Write over USB: coming (the radio's <code>ME</code> write is not measured yet); for now
+    the channels go in with the file and Menu 810, as in step 5.</p>
+  </div>
+</section>
+
+<!-- ================================================================== STEP 8: hotspot sheet -->
+<section id="st-8" class="step">
+  <h2><span class="n">8</span> Hotspot sheet</h2>
   <p>What a Pi-Star or WPSD hotspot needs for these ids. Print it, or keep the tab open while you set the hotspot
   up.</p>
   <p><button id="h-print" type="button" class="b2">Print this sheet</button></p>
@@ -458,9 +510,9 @@
   </div>
 </section>
 
-<!-- ================================================================== STEP 8: check (read only) -->
+<!-- ================================================================== STEP 9: check (read only) -->
 <section id="s-radio">
-  <h2><span class="n">8</span> Check: your radio now <span class="sub">read only</span></h2>
+  <h2><span class="n">9</span> Check: your radio now <span class="sub">read only</span></h2>
   <p>
     Connect the radio by USB, switch it on, leave it on the main screen, and click <strong>Connect</strong>.
     The page reads the radio's model, whether Frank is installed, and the settings below, and shows them.

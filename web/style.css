@@ -183,6 +183,7 @@ table.sheet-t td.ini { font-family: ui-monospace, Menlo, Consolas, monospace; fo
 #rp-check tr.pass td:first-child, #rp-check-sum.pass { color: var(--ok); font-weight: 600; }
 #rp-check tr.fail td:first-child, #rp-check-sum.fail { color: var(--bad, #b3261e); font-weight: 600; }
 .warnbox h3 { color: var(--warn); margin-top: .3rem; }
+.sheet-t td.warn { color: var(--warn); }
 
 /* Copy diagnostics (diag.js) */
 #diag { max-width: 50rem; margin: 2rem auto 0; }

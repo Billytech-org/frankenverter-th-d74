@@ -1,6 +1,6 @@
 ---
 title: "Frank Mode — DMR Channel Programming Quick Reference"
-subtitle: "TH-D74 · turning a DMR codeplug into memory channels · rev 2026-12-23"
+subtitle: "TH-D74 · turning a DMR codeplug into memory channels · rev 2026-12-24"
 ---
 
 # DMR channel programming quick reference · Frank Mode on a TH-D74
@@ -56,7 +56,7 @@ Two talkgroups on one repeater = two channels.
 | **Front panel** | `[VFO]`, type the frequency, set Shift and Offset. Set Menu 651–653 (talkgroup, CC, slot), then **F**, **[\*MHz]**, pick `DMR` or a destination row. **Memory In:** **F**, **[MR]**, choose the channel, **[ENT]**. |
 | **CHIRP** | **Read the radio fresh** before every write. On a DV channel set frequency, Shift, Offset, **RPT1**, **RPT2** = `FRANK  G`, **UR**, name. Write it back. |
 | **`tools/franklist.py`** | a CSV, one row per channel → Repeater List + Callsign List on the microSD card; load with **Menu 812** and **813**. On the radio: **DR → Frank → DMR → group**. An import **replaces the whole list**; `--base` adds to an existing one. |
-| **Codeplug importer** | coming: reads a DMR codeplug export on the install website. Not available yet. |
+| **Codeplug importer** | **the way for a whole codeplug.** Install page step 7: pick your CPS's CSV files (Anytone `Channel` + `TalkGroups` + `Zone`, OpenGD77, CHIRP). Tick, order, group; make the `.d74`; **Menu 810**, then off and on. Channels 500-999 only. Group names: **Menu 201** (810 does not load them). Guide: `docs/INSTALL_GUIDE.md` step 7. |
 
 **Front panel, by image.** **[built]** A pick writes the talkgroup into UR too, so Memory In keeps frequency,
 shift, mode, codes **and** talkgroup. On images up to `PFX_SPLASH`, Memory In stores the codes but **not** the

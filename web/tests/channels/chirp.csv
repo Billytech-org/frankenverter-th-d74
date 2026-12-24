@@ -1,0 +1,5 @@
+Location,Name,Frequency,Duplex,Offset,Tone,rToneFreq,cToneFreq,DtcsCode,DtcsPolarity,RxDtcsCode,CrossMode,Mode,TStep,Skip,Power,Comment,URCALL,RPT1CALL,RPT2CALL,DVCODE
+0,N0PFXX R,146.940000,-,0.600000,Tone,103.5,88.5,023,NN,023,Tone->Tone,FM,5.00,,50W,,,,,
+1,TSQL,445.500000,+,5.000000,TSQL,88.5,123.0,023,NN,023,Tone->Tone,NFM,12.50,,50W,,,,,
+2,DTCS,446.000000,,0.000000,DTCS,88.5,88.5,047,NN,047,Tone->Tone,FM,12.50,,50W,,,,,
+3,DV,145.670000,,0.000000,,88.5,88.5,023,NN,023,Tone->Tone,DV,12.50,,50W,,CQCQCQ,,,

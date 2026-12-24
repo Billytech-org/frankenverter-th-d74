@@ -1,5 +1,5 @@
 // wizard.js - the install wizard's own steps (docs/WIZARD.md, W3, W4): 1 your details, 2 the backup (and the Patch
-// button's backup gate), 4 and 5 are instructions, 6 the write over USB and the settings file, 7 the hotspot sheet.
+// button's backup gate), 4 and 5 are instructions, 6 the write over USB and the settings file, 7 channels import, 8 the hotspot sheet.
 //
 // The radio is reached only through radio.js: "Fill from my radio" and step 6's plan are its read-only path (W2);
 // step 6's write is radio.js writePlan, the one session with a write gate, and only after the user has seen every
@@ -9,7 +9,7 @@
 // Everything the user types or picks stays in this tab's memory: no storage, no upload, no request.
 //
 // SPDX-License-Identifier: LicenseRef-BICAT-Proprietary  (c) 2026 Billy G. Alexander
-import { readRadio, backupFile, hasSerial, planWrite, writePlan, radioBusy, setCheckForm } from "./radio.js";
+import { readRadio, backupFile, channelsFile, hasSerial, planWrite, writePlan, radioBusy, setCheckForm } from "./radio.js";
 
 const $ = (id) => document.getElementById(id);
 
@@ -328,6 +328,7 @@ $("b-use").addEventListener("click", () => {
 function invalidateFile() {
   if (W.fileUrl) URL.revokeObjectURL(W.fileUrl);
   W.fileUrl = null;
+  W.fileBytes = null;
   $("f-done").hidden = true;
   $("f-error").hidden = true;
   $("nav-6").textContent = "";
@@ -353,6 +354,7 @@ $("f-make").addEventListener("click", async () => {
     return;
   }
   const name = stamp(new Date());
+  W.fileBytes = r.bytes;                      // step 7 builds on this file when there is one
   W.fileUrl = URL.createObjectURL(new Blob([r.bytes], { type: "application/octet-stream" }));
   $("f-dl").href = W.fileUrl;
   $("f-dl").download = name;
@@ -580,6 +582,177 @@ function update() {
   $("f-gate").classList.toggle("clear", !missing.length);
   sheet(c, valid);
 }
+
+// ------------------------------------------------------------------------------------ step 7: channels import
+// docs/CHANNELS_IMPORT.md. The files are read here and parsed by web/py/fvchan.py in the page's worker; every change
+// sends the whole request again (fvchan.web is stateless). The channels go into a copy of the step-6 file when step 6
+// made one, else of the step-2 backup. No radio port is used in this step.
+const CH = { files: {}, order: [], off: new Set(), on: new Set(), merge: {}, names: {}, rows: [], url: null, csvUrl: null, seq: 0 };
+
+function chBase() {
+  return W.fileBytes || (W.backup && W.backup.bytes) || null;
+}
+
+function chReq() {
+  const st = $("c-start").value.trim();
+  return { files: CH.files, order: CH.order, off: [...CH.off], on: [...CH.on], merge: CH.merge, names: CH.names, start: st === "" ? null : Number(st),
+    overwrite: $("c-overwrite").checked, analogue: $("c-analogue").checked };
+}
+
+function chDrop() {
+  if (CH.url) URL.revokeObjectURL(CH.url);
+  CH.url = null;
+  $("c-done").hidden = true;
+}
+
+async function chRefresh() {
+  chDrop();
+  if (!Object.keys(CH.files).length) { $("c-work").hidden = true; return; }
+  const seq = ++CH.seq;
+  const r = await channelsFile(chReq(), chBase(), false);
+  if (seq !== CH.seq) return;                 // a newer change is on its way
+  const rep = $("c-report");
+  rep.textContent = "";
+  if (r.crash) { li(rep, "A fault in the page, not in your files: " + r.message, "bad"); return; }
+  for (const [name, what] of r.files) li(rep, `${name}: ${what}`, what.startsWith("not read") ? "bad" : "ok");
+  CH.rows = r.rows;
+  CH.order = r.rows.map((x) => x.i);
+  $("c-work").hidden = false;
+  // groups
+  const gb = $("c-groups");
+  gb.textContent = "";
+  for (const [zone, g] of Object.entries(r.zones)) {
+    const tr = document.createElement("tr"), td = document.createElement("td"), tg = document.createElement("td");
+    td.textContent = zone;
+    const inp = document.createElement("input");
+    Object.assign(inp, { type: "number", min: 0, max: 29, value: g === null ? "" : g });
+    inp.addEventListener("change", () => { CH.merge[zone] = Number(inp.value); chRefresh(); });
+    tg.append(inp);
+    tr.append(td, tg);
+    gb.append(tr);
+  }
+  const nb = $("c-gnames");
+  nb.textContent = "";
+  for (const x of r.group_names || []) {
+    const tr = document.createElement("tr"), cells = [0, 1, 2, 3].map(() => document.createElement("td"));
+    cells[0].textContent = x.group;
+    const inp = document.createElement("input");
+    Object.assign(inp, { type: "text", maxLength: 16, value: x.name, size: 18 });
+    inp.dataset.group = x.group;
+    inp.addEventListener("change", () => { CH.names[x.group] = inp.value; chRefresh(); });
+    cells[1].append(inp);
+    cells[2].textContent = x.old === null ? "" : x.old;
+    cells[3].textContent = x.warnings.join("; ");
+    if (x.warnings.length) cells[3].className = "warn";
+    tr.append(...cells);
+    nb.append(tr);
+  }
+  $("c-gerr").textContent = r.group_error || "";
+  // channels
+  const tb = $("c-rows");
+  tb.textContent = "";
+  r.rows.forEach((x, pos) => {
+    const tr = document.createElement("tr");
+    tr.draggable = true;
+    tr.dataset.pos = pos;
+    const cell = (t) => { const td = document.createElement("td"); td.textContent = t == null ? "" : String(t); tr.append(td); return td; };
+    const use = document.createElement("input");
+    use.type = "checkbox";
+    use.checked = x.on;
+    use.disabled = x.errors.length > 0;
+    use.addEventListener("change", () => {
+      if (use.checked) { CH.off.delete(x.i); CH.on.add(x.i); } else { CH.off.add(x.i); CH.on.delete(x.i); }
+      chRefresh();
+    });
+    cell("").append(use);
+    cell(x.number);
+    cell(x.name).title = `${x.source_name} (${x.source})`;
+    cell(x.rx); cell(x.tx === null ? "RX only" : x.tx); cell(x.mode === "DMR" ? "DMR (DV)" : x.mode); cell(x.route);
+    cell(x.group);
+    const mv = cell("");
+    for (const [label, d] of [["↑", -1], ["↓", 1]]) {
+      const b = document.createElement("button");
+      Object.assign(b, { type: "button", textContent: label, className: "b2 small" });
+      b.setAttribute("aria-label", d < 0 ? "move up" : "move down");
+      b.addEventListener("click", () => chMove(pos, pos + d));
+      mv.append(b);
+    }
+    const notes = [...x.errors.map((e) => "✖ " + e), ...x.warnings];
+    if (x.replaces != null) notes.unshift(`replaces channel ${x.number} (${x.replaces || "no name"})`);
+    cell(notes.join("; ")).className = x.errors.length ? "bad small" : "small";
+    tr.addEventListener("dragstart", (e) => e.dataTransfer.setData("text/plain", String(pos)));
+    tr.addEventListener("dragover", (e) => e.preventDefault());
+    tr.addEventListener("drop", (e) => { e.preventDefault(); chMove(Number(e.dataTransfer.getData("text/plain")), pos); });
+    tb.append(tr);
+  });
+  const errs = r.rows.filter((x) => x.errors.length).length;
+  $("c-sum").textContent = `${r.count} channel(s) planned from channel ${r.start}` + (errs ? `; ${errs} row(s) cannot be imported (see Notes)` : "") +
+    (r.block_used ? `; of the ${r.block_used} channel(s) already in 500-999, ${r.block_replaced} replaced, ${r.block_kept} kept` : "") +
+    (r.plan_error ? `. ${r.plan_error}` : "");
+  if (CH.csvUrl) URL.revokeObjectURL(CH.csvUrl);
+  CH.csvUrl = r.csv ? URL.createObjectURL(new Blob([r.csv], { type: "text/csv" })) : null;
+  $("c-csv").hidden = !CH.csvUrl;
+  if (CH.csvUrl) $("c-csv").href = CH.csvUrl;
+  const missing = [];
+  if (!chBase()) missing.push("a checked backup (step 2)");
+  if (!r.ok) missing.push("at least one channel and no group or numbering problem");
+  $("c-make").disabled = missing.length > 0;
+  $("c-gate").textContent = missing.length ? "Waiting for: " + missing.join(", ") : "";
+  $("nav-7").textContent = "";
+}
+
+function chMove(from, to) {
+  if (to < 0 || to >= CH.order.length || from === to) return;
+  const [i] = CH.order.splice(from, 1);
+  CH.order.splice(to, 0, i);
+  chRefresh();
+}
+
+function chSort(key) {
+  const rows = [...CH.rows];
+  rows.sort((a, b) => (a[key] < b[key] ? -1 : a[key] > b[key] ? 1 : 0));
+  CH.order = rows.map((x) => x.i);
+  chRefresh();
+}
+
+$("c-tpl").href = URL.createObjectURL(new Blob(["Name,RX MHz,TX MHz,Mode,Colour Code,Slot,Talkgroup,Call Type,Group,Group Name,Tone TX,Tone RX\r\n" +
+  "N0CALL Local TG,438.5,431.1,DMR,1,2,91,Group,1,Local,,\r\nN0CALL Parrot,438.5,431.1,DMR,1,2,9990,Private,1,Local,,\r\n" +
+  "Simplex FM,145.55,145.55,FM,,,,,2,Analogue,,\r\n"], { type: "text/csv" }));
+$("c-files").addEventListener("change", async (e) => {
+  CH.files = {};
+  CH.order = [];
+  CH.off = new Set();
+  CH.on = new Set();
+  CH.merge = {};
+  CH.names = {};
+  for (const f of e.target.files) CH.files[f.name] = await f.text();
+  chRefresh();
+});
+for (const id of ["c-analogue", "c-overwrite", "c-start"]) $(id).addEventListener("change", chRefresh);
+document.addEventListener("fv-backup", () => { if (Object.keys(CH.files).length) chRefresh(); });
+$("c-sort-g").addEventListener("click", () => chSort("group"));
+$("c-sort-n").addEventListener("click", () => chSort("name"));
+$("c-sort-f").addEventListener("click", () => chSort("rx"));
+$("c-make").addEventListener("click", async () => {
+  $("c-make").disabled = true;
+  chDrop();
+  const r = await channelsFile(chReq(), chBase(), true);
+  $("c-make").disabled = false;
+  if (!r.written || !r.bytes) {
+    $("c-gate").textContent = r.crash ? "A fault in the page, not in your files: " + r.message : "Nothing was made: " + (r.plan_error || r.group_error || "no channels");
+    return;
+  }
+  const name = stamp(new Date());              // the radio's own save name, so Menu 810 lists it
+  CH.url = URL.createObjectURL(new Blob([r.bytes], { type: "application/octet-stream" }));
+  $("c-dl").href = CH.url;
+  $("c-dl").download = name;
+  $("c-dl-name").textContent = name;
+  $("c-done-msg").textContent = `${r.count} channel(s) written into a copy of your ${W.fileBytes ? "step-6 file" : "step-2 backup"} ` +
+    `from channel ${r.start}, and read back. Copy ${name} to KENWOOD/TH-D74/SETTINGS/DATA/ on the card, then Menu 810 ` +
+    "(as in step 5) and pick it. When the load finishes, switch the radio off and on once. It holds everything the step-6 file does, plus the channels. Keep your step-2 backup.";
+  $("c-done").hidden = false;
+  $("nav-7").textContent = "✓ file made";
+});
 
 document.addEventListener("fv-patched", () => { $("nav-3").textContent = "✓ patched"; });
 

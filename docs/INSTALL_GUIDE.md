@@ -1,12 +1,12 @@
 ---
 title: "Frank Mode for the TH-D74: install guide"
-subtitle: "The web install wizard, step by step · rev 2026-12-22"
+subtitle: "The web install wizard, step by step · rev 2026-12-24"
 ---
 
 # Install guide: Frank Mode on a TH-D74
 
 This guide takes you from a stock TH-D74 to a radio that transmits DMR, P25, NXDN, YSF and M17 with your own call
-sign and ids. You do it with the **install wizard**, a web page with eight steps. The page does the patching and
+sign and ids. You do it with the **install wizard**, a web page with nine steps. The page does the patching and
 the checking. You press the radio's keys and run the updater.
 
 Read the whole guide once before you start. Allow an hour.
@@ -324,7 +324,7 @@ that mode and destination.
 | *The port is busy* | Close MCP-D74 or anything else using the radio's port, and try again. |
 | *no answer from the radio* | The radio is off, or you picked the wrong port. The port stays listed while the radio is off. |
 | *Frank not installed* | The radio runs stock firmware. Go back to step 3. |
-| *Nothing to write; nothing was written* | The radio already holds every value. Go to step 8. |
+| *Nothing to write; nothing was written* | The radio already holds every value. Go to step 7, or step 9 if you have no channels to import. |
 | **The write stopped** | Something changed a byte while the page was writing (a menu opened on the radio, another program), or the radio did not store it. The page stops at that byte, reads the radio again, and shows the state of each block. A half-written Frank block reads as *transmit off*, never as a mix of old and new. Press **Write over USB** again: it writes only what still differs. Or load your step 2 backup with Menu 810 to put everything back. |
 
 ![A stopped write. The page shows what state each block is in and how to finish.](journey/img/install_page_6_usb_refused.png)
@@ -338,12 +338,111 @@ See *Firefox or Safari* below. It works in Chrome and Edge too.
 
 ---
 
-## Step 7: Hotspot sheet
+## Step 7: Channels (optional)
+
+This brings the DMR channels you already have into the radio's memory. You give the page the CSV files your
+DMR radio's programming software (CPS) exports. The page turns each DMR channel into a TH-D74 memory channel with
+its Frank route, and writes them into a copy of your backup. You load that copy with Menu 810, as in step 5.
+
+Nothing to import? Skip to step 8.
+
+**What you need**
+
+* The CSV files from your CPS, all of them at once:
+  * Anytone (AT-D878UV, D868, D578): `Channel.CSV`, `TalkGroups.CSV`, `Zone.CSV`.
+  * OpenGD77 or the DM-1801 CPS: `Channels.csv`, `Contacts.csv`, `Zones.csv`.
+  * CHIRP: its `.csv` export. CHIRP has no DMR fields, so its rows come in as FM channels only.
+  * Anything else: fill in **our template** (the link on the page) in a spreadsheet and save it as CSV.
+* Your step 2 backup, picked in step 2. The page writes the channels into a copy of it.
+
+The files are read in your browser tab. Nothing is uploaded.
+
+![Step 7 before any file is picked.](journey/img/install_page_7_channels_empty.png)
+
+**What each control does**
+
+| Control | What it does |
+|---|---|
+| **CSV files** | Pick one or more files. Each file's type shows under the button, for example *Channel.CSV: Anytone channels*. |
+| **tick all analogue (FM) channels** | FM rows are imported but unticked. This ticks all of them. You can also tick them one by one. |
+| **First channel number** | Where the first channel goes. 500 if you leave it blank. Only 500 to 999 is accepted. |
+| **replace channels already in 500-999** | On (the default): a row that lands on a used channel replaces it. Off: the page steps over used channels. |
+| **Sort by group / name / frequency** | Puts the rows in that order. The channel numbers follow the order. |
+| **Groups** table | One line per zone from your files, with its TH-D74 memory group (0-29). Give two zones the same number to merge them. |
+| **Use** tick box | Leave a row out by unticking it. A row with a ✖ in Notes cannot be imported and cannot be ticked. |
+| **↑ ↓** | Move a row up or down. The channel numbers follow. |
+| **Make the .d74 with these channels** | Writes the ticked rows into a copy of your backup and reads them back. It waits until step 2 has a checked backup. |
+| **Download the result as CSV** | The list as it stands, in our template's format. Fix it in a spreadsheet and pick it again. |
+
+![Three Anytone files picked. Each file's type is listed; the table shows every row with its channel number, route
+and notes.](journey/img/install_page_7_channels_files.png)
+
+**The Frank block: channels 500-999.** Imported channels go only into memory channels 500 to 999, from the first
+channel number on. Channels 0 to 499 are never touched: the page checks the finished file and refuses it if any of
+them changed. A channel already in 500-999 that a row lands on is replaced, unless you untick *replace*. The other
+channels in 500-999 stay as they are. 500 channels at most.
+
+**What each row becomes.** A DMR channel becomes a DV memory channel. RPT1 holds the slot and colour code
+(`DMR1C1` is timeslot 1, colour code 1). UR holds the talkgroup (`TG91`) or the private id (`P9990`). RPT2 is
+`FRANK  G`, which tells Frank to use this channel's route. The Route column shows UR and RPT1, for example
+`TG91 / DMR1C1`. The TH-D74 has one memory group per channel, so a channel in several zones goes to its first zone.
+The Notes column says so.
+
+**Group names.** The *Name on the radio* table gives each group your channels use a name (the zone name, or what
+you type; 16 characters at most). The page writes these names into the `.d74` and into the result CSV. **The
+radio's Menu 810 does not load them**: after the load the channels are there, but Menu 201 still shows the old
+names (`GRP-0`, `GRP-1`, ...). Set the names by hand in **[MENU] 2 0 1** (Group Name), or wait for *Write over USB*
+(coming), which will write them.
+
+![The channel list. The FM rows are unticked and have no channel number. Row 1 is in two zones and its note says
+which one was used. The two rows with ✖ cannot be imported.](journey/img/install_page_7_channels_list.png)
+
+Some codeplug settings have no place in a TH-D74 memory channel. The Notes column lists them for each row: RX group
+lists, per-channel power, per-channel radio id, scan lists, encryption and others. The TH-D74 uses one DMR id, the
+one from step 1, and one power setting per band.
+
+**Load the file into the radio**
+
+1. Press **Make the .d74 with these channels**. The page writes the channels, reads them back, and shows
+   **Download** with the file name, for example `12242026_101500.d74`.
+2. Copy the file to `KENWOOD/TH-D74/SETTINGS/DATA/` on the card.
+3. In the radio: **[MENU] 8 1 0**, pick the new file, **ENT**, then **[A/B]** at *It will restart now*. Same screens
+   as step 5.
+4. When the radio has restarted, **switch it off and on once**. Then check a channel: put band A in memory mode
+   and turn to channel 500.
+
+The page starts from your step 6 settings file if you made one, else from your step 2 backup, and adds the
+channels. Load it in place of the step 6 file. Keep your step 2 backup unchanged: Menu 810 with that file puts the
+radio back the way it was.
+
+![The download panel after Make.](journey/img/install_page_7_channels_done.png)
+
+**Write over USB** for channels is not on the page yet. The page says *coming*. For now the channels go in with
+the file and Menu 810, and the group names in Menu 201.
+
+**What can go wrong**
+
+| You see | Do this |
+|---|---|
+| A file is not listed with a type | Its header row is not one the page knows. Export again from the CPS, or copy the rows into our template. |
+| ✖ *TX is on another band (cross-band)* | A TH-D74 memory channel has no split frequency. Leave the row out. |
+| ✖ *All Call cannot be a channel route* | Pick a talkgroup for that channel in your CPS, or leave it out. |
+| The page refuses the start number | Use a number from 500 to 999. |
+| More than 500 rows ticked | Untick rows until 500 or fewer are left. |
+| More than 30 zones | Give some zones the same group number until 30 or fewer groups are left. |
+| *Make* stays grey | Step 2 needs a checked backup first. |
+| Channel 500 is blank or old after Menu 810 | Switch the radio off and on once. Then check that you picked the new file, not the backup. |
+| Menu 201 still shows `GRP-0`, `GRP-1` ... after Menu 810 | Expected: Menu 810 does not load group names. Type them in Menu 201. |
+| A channel transmits on the wrong talkgroup | Check its RPT2 is `FRANK  G` (two spaces). Without it the menus' route is used. |
+
+---
+
+## Step 8: Hotspot sheet
 
 The page builds a sheet of the hotspot settings that go with your ids. Press **Print this sheet**, or keep the tab
 open while you set the hotspot up.
 
-![The hotspot sheet for the test values.](journey/img/install_page_7_sheet.png)
+![The hotspot sheet for the test values.](journey/img/install_page_8_sheet.png)
 
 What each row is for:
 
@@ -375,12 +474,12 @@ Your radio needs its own number: do not copy anyone else's. The full method, wit
 
 ---
 
-## Step 8: Check
+## Step 9: Check
 
-Press **Connect and read** in step 8. The page reads the radio and shows every value. With step 1 filled in, it adds
+Press **Connect and read** in step 9. The page reads the radio and shows every value. With step 1 filled in, it adds
 a table of each value from step 1 against the radio: **PASS** or **FAIL**.
 
-![Step 8 after a good write: every row PASS.](journey/img/install_page_8_check_pass.png)
+![Step 9 after a good write: every row PASS.](journey/img/install_page_9_check_pass.png)
 
 A **FAIL** row names the value that differs. Go back to step 6 and write again, or fix that one item in its menu.
 
@@ -396,7 +495,8 @@ A hotspot can be moved to meet your radio. A repeater cannot. Before you try DMR
    1 ppm (about 450 Hz on 70 cm), expect high BER or no decode on the repeater. The fix is the radio's TCXO service
    adjustment (`docs/FREQ_OFFSET.md` §8), not a setting.
 2. **Program one memory channel per talkgroup**: frequency, Shift and Offset, RPT1 = slot and colour code (`DMR1C3`),
-   UR = the talkgroup, RPT2 = `FRANK  G`. `docs/DMR_CHANNELS_QUICKREF.md` maps a DMR codeplug onto these fields.
+   UR = the talkgroup, RPT2 = `FRANK  G`. Step 7 builds these channels from your DMR codeplug's CSV files.
+   `docs/DMR_CHANNELS_QUICKREF.md` maps the fields by hand.
 3. **Listen first.** Frank does not check for a busy channel, and while you transmit on DMR it holds the carrier
    through the other timeslot.
 4. Frank Mode has not been keyed through a real repeater yet. The known limits are in `docs/REPEATERS.md`.
@@ -405,7 +505,7 @@ A hotspot can be moved to meet your radio. A repeater cannot. Before you try DMR
 
 ## Firefox or Safari: the settings-file route
 
-Firefox and Safari have no WebSerial, so the page cannot talk to the radio. Steps 1 to 5 and 7 work the same. Step 6
+Firefox and Safari have no WebSerial, so the page cannot talk to the radio. Steps 1 to 5, 7 and 8 work the same. Step 6
 changes:
 
 1. In step 6, press **Make my settings file**. The page copies your step 2 backup, writes your details into the copy,
@@ -421,7 +521,7 @@ changes:
 Only the fields you entered change: the Menu 610 entry and its selection, the DMR id, timeslot, Frank receive and
 transmit, the P25 and NXDN ids, the colour code, the favourites (only if you listed some), and their check bytes.
 
-Step 8 needs USB. Without it, open Menus 610, 650, 653, 654, 660 and 670 on the radio and compare them with step 1.
+Step 9 needs USB. Without it, open Menus 610, 650, 653, 654, 660 and 670 on the radio and compare them with step 1.
 
 ---
 

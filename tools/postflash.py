@@ -226,6 +226,7 @@ class Run:
         self.hotspot_snap = ""        # /etc/mmdvmhost copied aside before the first stage that edits it
         self.parrots = []             # the parrot units that were active at that snapshot (restore starts them)
         self.radio_freq = ""          # band A's frequency on arrival, put back by restore
+        self.radio_bc = ""            # the PTT band on arrival (BC 0/1), put back by restore
         self.hard_stop = ""           # set by `bridge` when an updater is alive: nothing may touch the port
         self.bridge_tag = ""          # in the command line of the bridge THIS run started, and only that one
         self.bridge_stop = {}         # what stop_bridge() did, for the report
@@ -665,6 +666,17 @@ class Run:
         446.550. Nothing in fv_stat can say that - a radio tuned 550 kHz away and a radio with a broken receiver
         produce the same zero. The target is read from the hotspot's own TXFrequency so the two cannot disagree.
         """
+        # The PTT band first. Every key-up goes out on the band BC selects: on 2026-12-24 the owner's radio sat on
+        # BC 1 (band B), so all four tx key-ups went out FM on band B and the gate rightly said "not DV" (why 3) -
+        # a fully working image reported as "0 of 4 heard". Band A is where Frank lives, so select it for the run
+        # and put the owner's choice back in restore.
+        r0 = self.open_radio()
+        bc = r0.ask("BC", want="BC")
+        if not self.radio_bc and bc.startswith("BC "):
+            self.radio_bc = bc.split()[1].strip()
+        if not bc.startswith("BC 0"):
+            r0.ask("BC 0", want="BC")
+            print("    PTT band was %s: band A selected for the run (restore puts it back)" % (bc or "?"), flush=True)
         # Parse the TXFrequency LINE, not "the digits after the last =". hot() returns stdout+stderr and the
         # hotspot's shell prints `setlocale: ... (en_US.UTF-8)` on every login, so the loose version harvested
         # the 8 out of UTF-8 and asked the radio for 4465500008 Hz. The radio accepted it and clamped itself to
@@ -885,6 +897,9 @@ class Run:
             if self.radio_freq and self.radio is not None:
                 self.radio.ask("FQ 0,%s" % self.radio_freq, want="FQ")
                 back = " band A back to %s." % self.radio_freq
+            if self.radio_bc and self.radio_bc != "0" and self.radio is not None:
+                self.radio.ask("BC %s" % self.radio_bc, want="BC")
+                back += " PTT band back to BC %s." % self.radio_bc
         except OSError as e:
             back = " the radio did not answer (%r): band A NOT put back to %s." % (e, self.radio_freq or "?")
         if not self.hotspot_snap:

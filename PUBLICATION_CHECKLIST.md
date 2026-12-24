@@ -7,6 +7,21 @@ Prepared 2026-12-20 against the pre-publication audit's must-fix list (M1-M13, r
 now resolved (`docs/LICENSE_DECISIONS.md`, *Owner's decisions, 2026-12-22*); the public home is
 https://github.com/Billytech-org/frankenverter-th-d74.
 
+## Refresh 2026-12-24, second (source `b-mode` at `a5b533d`)
+
+Same method: `git show a5b533d:<path>`, merged file by file three ways (base `b6057ad`, ours = this tree, theirs =
+`a5b533d`); 2 conflicts (`docs/MANUAL.md` the Franken-Suite row kept as "a separate project", `web/style.css` both
+rules kept). Same exclusions as below.
+
+* **Added:** the codeplug importer, wizard step 7 Channels (`web/py/fvchan.py`, `web/tests/test_fvchan.py`,
+  `test_channels_browser.py`, `web/tests/channels/` synthetic samples, `tests/emu/b_chanimport.py`,
+  `docs/CHANNELS_IMPORT.md`, the step-7 screenshots), the docs for it (INSTALL_GUIDE, MANUAL, QUICKREF, WIZARD,
+  PROGRAMMING / DMR_CHANNELS quick references), `tools/fvwrite.py` channel guard, `tools/postflash.py` PTT band.
+* **Not here:** `HANDOFF.md`, `docs/handoff/`, `docs/STATUS.md` / `TODO.md`; `tools/fvstore.py`, `tools/fvme.py`
+  and their tests and emulator gates (development tools for the coming USB write, not on the page yet).
+* **Scrubbed in the new material:** `docs/CHANNELS_IMPORT.md` / `docs/WIZARD.md`: branch and handoff references,
+  and the paths of the unpublished tools.
+
 ## Refresh 2026-12-24 (source `b-mode` at `b6057ad`)
 
 Method as on 2026-12-23: `git show b6057ad:<path>` (never the working tree), merged file by file three ways (base

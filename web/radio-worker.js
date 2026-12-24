@@ -50,6 +50,7 @@ async function boot() {
   py.FS.mkdirTree("/fv/work");
   for (const f of TOOL_FILES) py.FS.writeFile(`${TOOLS}/${f}`, await grab(`payload/tools/${f}`));
   py.FS.writeFile(`${TOOLS}/fvradio.py`, await grab("py/fvradio.py"));
+  py.FS.writeFile(`${TOOLS}/fvchan.py`, await grab("py/fvchan.py"));
   py.runPython(`import sys\nsys.path.insert(0, "${TOOLS}")`);
   fvradio = py.pyimport("fvradio");
 }
@@ -95,6 +96,23 @@ async function d74(m) {
   say("d74-result", { id: m.id, result: res });
 }
 
+// Step 7: the channels import (web/py/fvchan.py). Stateless: every change on the page sends the whole request; with
+// `make` the finished .d74 comes back as bytes and the copy in Pyodide's filesystem is deleted at once.
+const CH_OUT = "/fv/work/channels.d74";
+async function chan(m) {
+  if (!fvradio) await boot();
+  const fvchan = py.pyimport("fvchan");
+  const base = m.buf ? new Uint8Array(m.buf) : undefined;          // undefined reaches Python as None (null does not)
+  const res = JSON.parse(fvchan.web(JSON.stringify(m.req), base, m.make && base ? CH_OUT : undefined));
+  if (res.written) {
+    const bytes = py.FS.readFile(CH_OUT);
+    py.FS.unlink(CH_OUT);
+    self.postMessage({ type: "chan-result", id: m.id, result: res, bytes }, [bytes.buffer]);
+    return;
+  }
+  say("chan-result", { id: m.id, result: res });
+}
+
 self.onmessage = async (ev) => {
   const m = ev.data;
   if (m.cmd === "serial-reply") {
@@ -110,8 +128,11 @@ self.onmessage = async (ev) => {
     else if (m.cmd === "plan") await plan(m);
     else if (m.cmd === "write") await write(m);
     else if (m.cmd === "d74") await d74(m);
+    else if (m.cmd === "chan") await chan(m);
   } catch (e) {
-    if (m.cmd === "d74") say("d74-result", { id: m.id, result: { ok: false, crash: true,
+    if (m.cmd === "chan") say("chan-result", { id: m.id, result: { ok: false, crash: true,
+      message: String(e && e.message ? e.message : e) } });
+    else if (m.cmd === "d74") say("d74-result", { id: m.id, result: { ok: false, crash: true,
       message: String(e && e.message ? e.message : e) } });
     else say("crash", { message: String(e && e.message ? e.message : e) });
   }

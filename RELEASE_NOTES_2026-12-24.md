@@ -25,4 +25,19 @@
 * Payload rebuilt from this tree (empty call-sign tables, release DSP module with the CW receiver).
 * The Copy diagnostics box no longer uses an inline style, which the page's Content Security Policy blocked.
 
-Not in this release: the codeplug importer (work in progress).
+## Update: wizard step 7, Channels (codeplug importer)
+
+* New install-wizard step 7 **Channels** (the hotspot sheet is now step 8, *Your radio now* step 9): pick the CSV
+  files your DMR radio's programming software exports (Anytone `Channel` / `TalkGroups` / `Zone`, OpenGD77
+  `Channels` / `Contacts` / `Zones`, CHIRP, or the page's template). Tick, order and group the rows; each DMR row
+  becomes a DV memory channel with RPT1 `DMR<slot>C<cc>`, UR the talkgroup and RPT2 `FRANK  G`. FM rows come in
+  unticked.
+* The channels go only into the **Frank block, 500-999**; channels 0-499 are never changed (the page checks the
+  finished file). The result is a `.d74` (a copy of your step-6 file or step-2 backup) for **Menu 810**, then one
+  power cycle; plus a CSV of the result. Everything runs in the browser tab; nothing is uploaded.
+* Group names are written into the `.d74`, but the radio's Menu 810 does **not** load them (measured): set them in
+  Menu 201, or wait for *Write over USB* for channels (coming, not on the page yet).
+* Code: `web/py/fvchan.py`, `web/wizard.js`, `web/writeguard.js` (channel write guard, mirrored in
+  `tools/fvwrite.py`). Tests: `web/tests/test_fvchan.py`, `web/tests/test_channels_browser.py`, sample CSVs in
+  `web/tests/channels/`, emulator gate `tests/emu/b_chanimport.py`. Design: `docs/CHANNELS_IMPORT.md`; user guide:
+  `docs/INSTALL_GUIDE.md` step 7, `docs/MANUAL.md` 2.3c.

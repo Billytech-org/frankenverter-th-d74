@@ -1,4 +1,4 @@
-// radio.js - the page's USB link to the TH-D74 (WebSerial): step 8's "Your radio now" panel and step 1's "Fill
+// radio.js - the page's USB link to the TH-D74 (WebSerial): step 9's "Your radio now" panel and step 1's "Fill
 // from my radio" (read only), and step 6's write (W4).
 //
 // The SerialPort lives here, on the page, because choosing a port needs the user's click. The protocol does
@@ -147,7 +147,7 @@ function startWorker() {
         reply = { cmd: "serial-reply", id: m.id, error: String(e && e.message ? e.message : e) };
       }
       worker.postMessage(reply);
-    } else if (m.type === "d74-result") {
+    } else if (m.type === "d74-result" || m.type === "chan-result") {
       const done = calls.get(m.id);
       calls.delete(m.id);
       if (done) done(Object.assign({}, m.result, m.bytes ? { bytes: m.bytes } : {}));
@@ -179,6 +179,22 @@ export function backupFile(op, bytes, form) {
     calls.set(id, (r) => { clearTimeout(t); resolve(r); });
     const buf = new Uint8Array(bytes).slice().buffer;
     worker.postMessage({ cmd: "d74", op, id, buf, form: form || null }, [buf]);
+  }));
+}
+
+// Step 7: the channels import. `req` is fvchan.web's request; `bytes` the .d74 the channels go into (or null);
+// with `make` the result carries the finished .d74 as `bytes`. No radio port is involved.
+export function channelsFile(req, bytes, make) {
+  return serialised(() => new Promise((resolve) => {
+    if (!worker) startWorker();
+    const id = ++callSeq;
+    const t = setTimeout(() => {
+      calls.delete(id);
+      resolve({ ok: false, crash: true, message: "timed out: the page's Python did not answer in 2 minutes" });
+    }, OVERALL_MS);
+    calls.set(id, (r) => { clearTimeout(t); resolve(r); });
+    const buf = bytes ? new Uint8Array(bytes).slice().buffer : null;
+    worker.postMessage({ cmd: "chan", id, req, buf, make: !!make }, buf ? [buf] : []);
   }));
 }
 
@@ -335,7 +351,7 @@ function readFailure(res) {
 }
 
 // Open the radio, read it with tools/fvread.py, close it. Used by section 8's panel and by step 1's "Fill from my
-// radio". With step 1's values (form), the result also carries step 8's pass / fail rows (tools/fvwrite.py check).
+// radio". With step 1's values (form), the result also carries step 9's pass / fail rows (tools/fvwrite.py check).
 // Resolves with { ok: true, radio[, check] } or { ok: false, title, message }; never throws, never writes.
 export async function readRadio(progress, form) {
   const res = await session({ cmd: "read", form: form ? JSON.stringify(form) : null }, assertReadOnly, progress);
@@ -381,10 +397,10 @@ export async function writePlan(plan, progress) {
   return Object.assign(res.result, { sent: res.sent });
 }
 
-const RECOVER_JS = "Read the radio again in step 8, then press Write over USB again: it writes only what is still " +
+const RECOVER_JS = "Read the radio again in step 9, then press Write over USB again: it writes only what is still " +
   "different. To put the radio back exactly as it was: Menu 810 and the backup you saved with Menu 800 in step 2.";
 
-// step 8 compares with step 1's values when there are any (wizard.js tells this panel where to find them)
+// step 9 compares with step 1's values when there are any (wizard.js tells this panel where to find them)
 let formSource = () => null;
 export function setCheckForm(fn) { formSource = fn; }
 

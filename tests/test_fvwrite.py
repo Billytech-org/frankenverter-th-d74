@@ -306,5 +306,54 @@ class Check(unittest.TestCase):
             fkcat.Radio = orig
 
 
+class ChannelGuard(unittest.TestCase):
+    """Wizard step 7: the channel session passes only reads, `ME nnn` for a planned number and the planned lines."""
+    LINE5 = "ME 005," + ",".join(["0"] * 21)
+    LINE9 = "ME 009," + ",".join(["1"] * 22)
+
+    def cases(self):
+        return {self.LINE5: True, self.LINE9: True, "ME 005": True, "ME 009": True, "ID": True, "FK G00FF0": True,
+                "ME 006": False, "ME 005,": False, self.LINE5 + ",0": False, self.LINE9.replace("ME 009", "ME 010"): False,
+                "FK P002B00001": False, "FK A": False, "MD 1,0": False, self.LINE5 + "\rFK A": False}
+
+    def test_python_guard(self):
+        g = fvwrite.ChannelPort(io.BytesIO(), [self.LINE5, self.LINE9])
+        for line, ok in self.cases().items():
+            self.assertEqual(all(g.allowed(x) for x in line.split("\r")), ok, line)
+        for bad in (["ME 005,1,2"], ["ME 1000," + ",".join(["0"] * 21)], [self.LINE5, self.LINE5], ["FK P002B00001"]):
+            with self.assertRaises(fvread.WriteRefused):
+                fvwrite.ChannelPort(io.BytesIO(), bad)
+        with self.assertRaises(fvread.WriteRefused):
+            g.write(b"FK P002B00001\r")
+
+    def test_js_carries_the_same_channel_rule(self):
+        js = open(os.path.join(ROOT, "web", "writeguard.js")).read()
+        for name in ("CHANNEL_READ", "CHANNEL_WRITE"):
+            self.assertEqual(json.loads('"%s"' % re.search(r'export const %s = "([^"]+)";' % name, js).group(1)),
+                             getattr(fvwrite, name))
+        self.assertEqual(int(re.search(r"export const CHANNEL_MIN_FIELDS = (\d+);", js).group(1)),
+                         fvwrite.CHANNEL_MIN_FIELDS)
+
+    @unittest.skipUnless(shutil.which("node"), "node not installed")
+    def test_js_channel_guard_in_node(self):
+        cases = self.cases()
+        script = """
+const { channelGuard } = await import(%s);
+const cases = %s, out = {};
+const g = channelGuard(%s);
+for (const c of Object.keys(cases)) { try { g(c + "\\r"); out[c] = true; } catch (e) { out[c] = false; } }
+let refused = 0;
+for (const p of %s) { try { channelGuard(p); } catch (e) { refused++; } }
+console.log(JSON.stringify({ out, refused }));
+""" % (json.dumps("file://" + os.path.join(ROOT, "web", "writeguard.js")), json.dumps(cases),
+       json.dumps([self.LINE5, self.LINE9]),
+       json.dumps([["ME 005,1,2"], ["ME 1000," + ",".join(["0"] * 21)], [self.LINE5, self.LINE5], ["FK P002B00001"]]))
+        r = subprocess.run(["node", "--input-type=module", "-e", script], capture_output=True, text=True, timeout=60)
+        self.assertEqual(r.returncode, 0, r.stderr)
+        got = json.loads(r.stdout)
+        self.assertEqual(got["out"], cases)
+        self.assertEqual(got["refused"], 4)
+
+
 if __name__ == "__main__":
     unittest.main()

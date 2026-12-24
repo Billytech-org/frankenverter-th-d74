@@ -6,7 +6,7 @@ up their old memories again plus the new call sign and ids, **plus** (owner's an
 favourites / talkgroups, matching hotspot settings, and Menu 610 + the Frank menus.
 
 Status: **W1, W2, W3 and W4 done** (W2: the page reads the radio over WebSerial, read only; W3: the wizard's pages,
-the backup gate and the `.d74` settings file; W4: step 6 writes over USB, step 8 checks; see *W2*, *W3*, *W4* at the
+the backup gate and the `.d74` settings file; W4: step 6 writes over USB, step 8 (now 9) checks; see *W2*, *W3*, *W4* at the
 end). W4 is proven on the host, in the browser and in the emulator; **not yet on the radio** (bench commands in *W4*). One milestone (one session) per step
 in *Build order*.
 
@@ -42,11 +42,17 @@ in *Build order*.
    **Browsers without WebSerial** (Firefox, Safari): the page instead edits the user's own `.d74` from step 2
    with the same values (`frankcfg.py` / `fvfav.py` under Pyodide, as the patch tools already run) and hands it
    back for Menu 810. Same result, one more card trip.
-7. **Hotspot sheet.** A printable page of the settings a Pi-Star / WPSD hotspot needs for these ids: DMR id, NXDN
+7. **Channels** (optional, 2026-12-24). The codeplug importer: CPS CSV files (Anytone, OpenGD77, CHIRP, the
+   template) → a table to tick, order and group → channels 500-999 written into a copy of the step-6 file (or
+   step-2 backup) for Menu 810, plus a result CSV. Design and decisions: `docs/CHANNELS_IMPORT.md`; user guide:
+   `docs/INSTALL_GUIDE.md` *Step 7*. Group names are written into the `.d74`, but Menu 810 does not load them
+   (measured, gate G): the user sets them in Menu 201. USB write for channels: not on the page yet (coming); its
+   measured basis is the `FK P` store write in `docs/CHANNELS_IMPORT.md` 5c.
+8. **Hotspot sheet.** A printable page of the settings a Pi-Star / WPSD hotspot needs for these ids: DMR id, NXDN
    id, call sign, colour code, YSF / P25 / NXDN startup reflectors from the favourites, and a plain warning that
    RX/TX offsets are radio-specific (the owner's radio needs `RXOffset=-1050` because its TCXO is 3 ppm low,
    `docs/TRIM.md`); start at 0 and adjust.
-8. **Check.** The page reads everything back over USB and shows a pass / fail table.
+9. **Check.** The page reads everything back over USB and shows a pass / fail table.
 
 ## What has to be found or built
 

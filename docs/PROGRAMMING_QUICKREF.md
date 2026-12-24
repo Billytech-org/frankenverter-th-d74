@@ -1,6 +1,6 @@
 ---
 title: "Frank Mode — Programming Quick Reference"
-subtitle: "TH-D74 · setting the radio and the hotspot up · rev 2026-12-23"
+subtitle: "TH-D74 · setting the radio and the hotspot up · rev 2026-12-24"
 ---
 
 # Programming quick reference · Frank Mode on a TH-D74
@@ -78,8 +78,8 @@ parrot talkgroup (often `10`), a YSF parrot room via its DG-ID.
 | Way | Use it for | How |
 |---|---|---|
 | **Front panel** | one or two values | `[MENU]` + the three digits, `[A/B]`, type, `[ENT]` |
-| **Install page over USB** (Chrome or Edge) | everything at once: ids, codes, favourites | billytech.org install page, step 6 **Write over USB**, radio on its main screen; step 8 **Connect and read** checks every value |
-| **Settings file** (any browser) | no WebSerial | the page makes a `.d74`; copy it to `SETTINGS/DATA/` on the microSD card, then `[MENU] 8 1 0` |
+| **Install page over USB** (Chrome or Edge) | everything at once: ids, codes, favourites | billytech.org install page, step 6 **Write over USB**, radio on its main screen; step 9 **Connect and read** checks every value |
+| **Settings file** (any browser) | no WebSerial; a DMR codeplug (step 7, channels 500-999) | the page makes a `.d74`; copy it to `SETTINGS/DATA/` on the microSD card, then `[MENU] 8 1 0` |
 
 ## After a Full Reset (`[MENU] 9 9 9`)
 
@@ -154,7 +154,9 @@ carry the talkgroup on every image. The FRANK MODE list opens on the VFO only, n
   Hotspot,BM Parrot,,DMR2C1,438.8,,0,TG9990
   Repeater,Local DMR,,DMR1C3,443.5,+,5,TG3100
   ```
-* **Codeplug importer** on the install website: coming, not available yet.
+* **Codeplug importer**, install page step 7: pick your CPS's CSV files (Anytone, OpenGD77, CHIRP), tick, order and
+  group the rows, make the `.d74`, load it with **Menu 810**, then switch off and on. Channels 500-999 only; 0-499 untouched.
+  Group names are in the file, but Menu 810 does not load them: type them in **Menu 201**.
 * **MCP-D74:** not yet checked whether it keeps the Frank settings; back up with Menu 800 before you use it.
 
 Example call signs in Frank's documents (`N0PFXX`, `DL1PFXX`) are made-up formats that cannot be issued.

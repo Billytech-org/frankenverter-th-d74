@@ -1,0 +1,4 @@
+Channel Number,Channel Name,Channel Type,Rx Frequency,Tx Frequency,Bandwidth (kHz),Colour Code,Timeslot,Contact,TG List,DMR ID,RX Tone,TX Tone,Squelch,Power,Rx Only
+1,GD Hotspot TG3199998,Digital,434.0000,434.0000,12.5,7,2,Regional,None,None,None,None,Disabled,Master,No
+2,GD Repeater,Digital,442.1250,447.1250,12.5,3,1,N0PFXX Priv,None,None,None,None,Disabled,Master,No
+3,GD FM,Analogue,146.5200,146.5200,25,0,1,None,None,None,None,None,Disabled,Master,Yes

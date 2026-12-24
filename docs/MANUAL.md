@@ -297,10 +297,26 @@ channel's route wins over Menus 651–691, which only fill blanks (measured in t
 | Front panel | VFO, frequency, Shift / Offset, **F + [\*MHz]** pick, **F + [MR]** Memory In, **ENT** | the talkgroup is kept from the next image **[built]** |
 | CHIRP | edit RPT1, RPT2, UR on a DV channel | read the radio fresh before every write |
 | `tools/franklist.py` | CSV → Repeater List (Menu 812) and Callsign List (Menu 813); on the radio DR → Frank → mode → group | an import replaces the whole list; `--base` appends |
-| Codeplug importer on the website | coming | not available yet |
+| Codeplug importer, wizard step 7 **[host]** | pick your CPS's CSV files (Anytone, OpenGD77, CHIRP, our template); order, group, then load the `.d74` it makes with Menu 810 and power-cycle | channels 500-999 only; a whole codeplug at once; see below |
 | MCP-D74 | not checked whether it keeps the Frank block | back up with Menu 800 first |
 
-Converting a DMR codeplug, field by field, with worked hotspot and repeater examples: **`docs/DMR_CHANNELS_QUICKREF.md`**.
+**The codeplug importer** (wizard step 7, `docs/INSTALL_GUIDE.md` *Step 7: Channels*). Pick every CSV file your CPS
+exports at once (Anytone `Channel.CSV` + `TalkGroups.CSV` + `Zone.CSV`; OpenGD77 `Channels.csv` + `Contacts.csv` +
+`Zones.csv`; CHIRP; or the page's own template). The files are read in the tab; nothing is uploaded. Each DMR row
+becomes a DV channel with RPT1 = `DMR<slot>C<cc>`, UR = the talkgroup (`TG91`, a bare 7-digit group, or `P` + a
+private id) and RPT2 = `FRANK  G`. FM rows come in unticked; tick the ones you want. Zones map to the 30 memory
+groups (0-29), first zone only for a channel in several. Group names (the zone name or your edit, 16 characters)
+are written into the `.d74` and the result CSV, but **Menu 810 does not load them** (measured in the emulator):
+set them in **Menu 201** (Group Name), or wait for the USB write. The channels go only into **500-999** (start 500, 500 at most); channels 0-499 are never changed, and
+a used channel in 500-999 that a row lands on is replaced unless you untick *replace*. Rows the TH-D74 cannot hold
+(cross-band TX, All Call) are refused with a note. The output is a copy of your step-6 file (or step-2 backup)
+with the channels in it: copy it to `SETTINGS/DATA`, load it with Menu 810, then switch the radio off and on once.
+A CSV of the result comes with it. Writing channels over USB is not on the page yet (the page says *coming*). Tested on
+the host and in headless Chromium; in the emulator a Menu 800 backup through the importer and Menu 810 gave
+channels 500-504 with their routes, 0-499 unchanged, and DMR key-ups that decoded to the planned talkgroup,
+colour code and slot.
+
+Converting a DMR codeplug by hand, field by field, with worked hotspot and repeater examples: **`docs/DMR_CHANNELS_QUICKREF.md`**.
 One talkgroup per channel; RX group lists, admit criteria and TX contact lists have no equivalent. Repeater limits
 (TCXO first) are in §9 and `docs/REPEATERS.md`.
 
@@ -561,7 +577,7 @@ None of these is needed to use the radio. They exist because the radio cannot me
 | `tools/iqmeas.py`, `iqcal.py`, `bersweep.py`, `rxsweep.py`, `symlevels.py` | Measurement against an RTL-SDR |
 | `host/fv_dvnet.c`, `host/fv_ysfnet.c`, `tools/dv_send.py`, `ysf_send.py` | Per-mode network seeders — generate real frames and send them to a hotspot, which is how each mode was proved on receive |
 | **Franken-Suite** (a separate project) | The cross-platform desktop app: channel editor over the fully decoded 40-byte memory record, mode editor, emulator launcher |
-| **The web page** (`web/`) | The install wizard: your details, the backup, the patcher (the same tools in the browser, no upload — `docs/WEBPATCH.md`), full reset, restore, a settings file, a hotspot sheet; step 8, *Your radio now*, reads the radio over USB (below) |
+| **The web page** (`web/`) | The install wizard: your details, the backup, the patcher (the same tools in the browser, no upload — `docs/WEBPATCH.md`), full reset, restore, a settings file, a channels import (step 7), a hotspot sheet; step 9, *Your radio now*, reads the radio over USB (below) |
 | `tools/fvread.py` | Reads the radio's model, Frank, Menu 610 and the ids, read only — `fvread.py COM13` |
 | `tools/fvd74.py` | Checks a Menu 800 backup and writes a call sign, ids, timeslot, colour code and favourites into a copy of it for Menu 810 — `fvd74.py backup.d74 -o new.d74 --call N0CALL --dmr-id 3112345 --nxdn-id 1234` |
 
@@ -613,7 +629,7 @@ change is how an unmapped item is found.
 
 ### The install wizard on the web page **[radio]**
 
-The page walks a first install in eight steps. It is hosted at **https://billytech.org/ham/kenwood/th-d74/frank/**
+The page walks a first install in nine steps. It is hosted at **https://billytech.org/ham/kenwood/th-d74/frank/**
 (or run `web/serve.py` from this repository). Everything typed and every file picked stays in the tab's memory;
 nothing is uploaded or stored. **You install at your own risk and take full responsibility** for your radio, its
 firmware, the install, its recovery and what you transmit; nobody owes you support. Waiver 4 on the page says so
@@ -625,7 +641,7 @@ page and every radio screen it touches on both Menu 906 backgrounds, what can go
    it warns rather than inventing one), timeslot, colour code, up to eight favourites with fvfav's limits. Each is
    checked as you type. Pick your RadioID `user.csv` (or a hotspot's `DMRIds.dat`) and `NXDN.csv` and each id must
    belong to your call sign; one that belongs to someone else stops step 6. **Fill from my radio** reads them over
-   USB (Chrome / Edge, read only, the same read as step 8).
+   USB (Chrome / Edge, read only, the same read as step 9).
 2. **Back up.** `[MENU] 8 0 0` (after `8 0` the SD Card *Export* page shows *Config Data*; the last `0` starts it) saves straight away (*Saving the Data*, about 10 s), `[A/B]` (OK) at *completed*;
    copy `KENWOOD/TH-D74/SETTINGS/DATA/mmddyyyy_hhmmss.d74` off the card and pick it. The page checks it (size,
    `TH-D74` header, firmware version, the settings not blank) and shows its Menu 610 entries, Frank blocks, ids
@@ -656,20 +672,25 @@ page and every radio screen it touches on both Menu 906 backgrounds, what can go
    the fields entered change: Menu 610's entry and selection, the Frank block's DMR id, timeslot and receive /
    transmit bits, the extension's P25 / NXDN id and colour code, the favourites (none listed: left as they are),
    and their check bytes.
-7. **Hotspot sheet**, printable: call sign, DMR id, colour code, NXDN id and RAN, P25 NAC, P25 / NXDN startup
+7. **Channels** (optional) **[host]**: the codeplug importer (§2.3c). CSV files from Anytone, OpenGD77, CHIRP or the
+   template; a table to tick, order and group the rows; the channels go into 500-999 of a copy of the step-6 file
+   (or step-2 backup), read back before it is offered; load it with Menu 810, then power-cycle. Also a CSV of the
+   result. Group names go into the file, but Menu 810 does not load them: set them in Menu 201. *Write over USB*
+   for channels: coming.
+8. **Hotspot sheet**, printable: call sign, DMR id, colour code, NXDN id and RAN, P25 NAC, P25 / NXDN startup
    reflectors and DG-IDs from the favourites, with the `MMDVMHost.ini` keys, and the warning that RX / TX offsets
    belong to the radio: start at 0 and adjust.
-8. **Check**: *Your radio now*, below. With step 1 filled in, it also shows a table of every value from step 1
+9. **Check**: *Your radio now*, below. With step 1 filled in, it also shows a table of every value from step 1
    against what the radio holds, **PASS** or **FAIL**.
 
 Tested in headless Chromium with synthetic backups and a mock radio, on the host (`tests/test_fvd74.py`,
 `tests/test_fvwrite.py`), the USB write in the emulator (`tests/emu/b_webwrite.py`), and **on the owner's radio
-(2026-12-22): a dry run, then a 160-byte write, step 8 12/12 PASS**. The radio screens of steps 2, 4, 5 and 6 are from
+(2026-12-22): a dry run, then a 160-byte write, the check step 12/12 PASS**. The radio screens of steps 2, 4, 5 and 6 are from
 the emulator (`tests/emu/b_install.py`). Still to try on the radio: whether Menu 810 accepts a file the page made.
 
 ### Reading the radio from the web page **[radio]**
 
-Step 8 of the web page, **Your radio now**, shows what the radio holds without changing any of it. Plug the
+Step 9 of the web page, **Your radio now**, shows what the radio holds without changing any of it. Plug the
 radio in by USB, switch it on, leave it on the main screen, close MCP-D74 or anything else holding the port, and
 click **Connect and read** in Chrome or Edge (Firefox and Safari have no WebSerial; the page says so and the
 patcher still works). The browser's list shows Kenwood devices only, and once you have picked the radio the page
@@ -1078,7 +1099,7 @@ Honest list, in the order it matters. Revised 2026-12-20 with the `WX` image on 
 | `docs/FREQ_OFFSET.md` | **High BER on DMR, P25, NXDN.** The frequency offset, the hotspot sweep, the TCXO adjustment |
 | `docs/REPEATERS.md` | **Before using a real repeater.** What limits Frank Mode there |
 | `docs/ROUTES.md` | The route fields (RPT1, UR, RPT2) and the card lists, in detail |
-| `docs/INSTALL_GUIDE.md` | **Installing Frank Mode.** The web wizard's eight steps with every page and radio screen, Black and White, and the way back |
+| `docs/INSTALL_GUIDE.md` | **Installing Frank Mode.** The web wizard's nine steps with every page and radio screen, Black and White, and the way back |
 | `docs/STATUS.md` | **First.** One screen, present tense, what is true today (`docs/STATE.md` is the long reference) |
 | `docs/ARCHITECTURE.md` | Before assuming this is an ARM patch. It is not |
 | `docs/BUDGET.md` | **Before adding anything to the DSP.** About 1 KB free — re-read the map, never quote it |
