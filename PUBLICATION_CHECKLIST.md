@@ -7,6 +7,35 @@ Prepared 2026-12-20 against the pre-publication audit's must-fix list (M1-M13, r
 now resolved (`docs/LICENSE_DECISIONS.md`, *Owner's decisions, 2026-12-22*); the public home is
 https://github.com/Billytech-org/frankenverter-th-d74.
 
+## Refresh 2026-12-24, third (source `b-mode` at `96fe633`, plus the docs commit `273f4dc`)
+
+Same method: `git show 96fe633:<path>`, merged file by file three ways (base `a5b533d`, ours = this tree, theirs =
+`96fe633`); 2 conflicts (`docs/CHANNELS_IMPORT.md`, `docs/WIZARD.md`: the "coming" wording replaced by theirs).
+Same exclusions as below.
+
+* **Added:** wizard step 7 **Write over USB** for channels (`web/py/fvusbch.py`, `web/radio.js` /
+  `radio-worker.js` plan and write, `web/writeguard.js` `storeGuard`), `tools/fvstore.py` (the page runs it; also in
+  the payload) with `tests/test_fvstore.py`, `tests/test_fvusbch.py`, `web/tests/test_usbch_browser.py`, emulator
+  gates `tests/emu/b_usbch.py` and `b_fvstore.py`, the two step-7 USB screenshots (opened by eye: synthetic plan,
+  no identities), docs (INSTALL_GUIDE step 7, MANUAL, QUICKREF, CHANNELS_IMPORT 5c-5d, WIZARD). Status mark
+  `[radio]`: proven on a real radio on 2026-12-24 (one channel to 600 over USB, 45 bytes, none lost, read back,
+  shown after the power cycle).
+* **Checked and shipped:** `tools/fvstore.py`, `web/py/fvusbch.py`: nothing owner-specific (no port name, id, host
+  name or path; only the approved copyright line).
+* **Not here:** `tools/fvme.py` and `tests/test_fvme.py` (a development tool the page does not use; its usage text
+  names the development port), `HANDOFF.md`, `docs/handoff/`, `docs/STATUS.md` / `TODO.md`.
+* **Scrubbed in the new material:** a branch reference (`CHANNELS_IMPORT.md` 5d, `WIZARD.md`), the path of the
+  unpublished `ME` tool (`CHANNELS_IMPORT.md` 4); the example D-STAR repeater call sign in the fvstore tests is now
+  the impossible `N0RPTX`.
+* **Scans:** `gitleaks detect --redact --log-opts=--all` and `--no-git`: no leaks. The private-item list over the
+  tree, the new commits and all history: 0 hits. Example identities in the new material: `N0CALL`, `N0RPTX`. No
+  RadioID data tracked.
+* **`make test` in a fresh clone** (mbelib-neo at the pin): exit 0, Python suite 592 OK / 37 skipped, selftest
+  ALL PASSED. Browser tests on `web/serve.py`: see the release handoff.
+* **Payload:** built in a clone at a neutral path (the DSP module's debug data records the build directory and
+  the compiler path). Every loadable section of `fv_hook.out` is identical to the previous payload's;
+  `patch.bin` / `patch.json` byte-identical.
+
 ## Refresh 2026-12-24, second (source `b-mode` at `a5b533d`)
 
 Same method: `git show a5b533d:<path>`, merged file by file three ways (base `b6057ad`, ours = this tree, theirs =
