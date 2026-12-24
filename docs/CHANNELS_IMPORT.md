@@ -8,8 +8,8 @@ Status (2026-12-24): S1 design, S2 `web/py/fvchan.py` + host tests, S3 the step-
 (.d74 and CSV outputs, browser-tested), S4 the channel write guard (JS + Python mirror, tested), the owner's
 2026-12-24 decisions (below) as defaults, and the emulator gate `tests/emu/b_chanimport.py` (Menu 800 backup ->
 fvchan -> Menu 810 -> PTT decoded). Group names are written into the `.d74`, but **Menu 810 does not load them**
-(measured, gate G, section 3a): the user sets them in Menu 201. Not on the page yet: the "Write over USB" button
-(the page says "coming"); its measured basis is the store write in section 5c.
+(measured, gate G, section 3a): the user sets them in Menu 201, or uses step 7's **Write over USB** (section 5d),
+which writes channels and group names with `tools/fvstore.py` (section 5c) from the page.
 
 **Owner decisions, 2026-12-24** (these replace the matching text further down):
 
@@ -171,7 +171,7 @@ Method: emulator on `build/emu/flash.bcat.bin`, CAT socket; one `ME nnn,...` per
 from a stock blank, then `ME nnn` read back and the 40-byte store record (0xC0C00000 + 0x4000 + (n/6)*0x100 +
 (n%6)*40) and flag entry (0x2000 + 4n) diffed (`build/meprobe/sweep.py`, not committed). Every row read back equal.
 
-* **A bare `ME nnn` reads and does NOT erase** (measured 2026-12-24, `build/emu/clone2/probe.py`): channel 003 written with `ME 003,0146520000,...`, then `ME 003` sent three times; every read returned the same line, and a dump of the whole 0x50000 store before and after the reads differed in 0 bytes (record 3 at 0x4000+3*40 kept 146.520 MHz). The record note that it erased a channel is not reproduced on V1.11, so `tools/fvme.py backup` is safe on that count.
+* **A bare `ME nnn` reads and does NOT erase** (measured 2026-12-24, `build/emu/clone2/probe.py`): channel 003 written with `ME 003,0146520000,...`, then `ME 003` sent three times; every read returned the same line, and a dump of the whole 0x50000 store before and after the reads differed in 0 bytes (record 3 at 0x4000+3*40 kept 146.520 MHz). The record note that it erased a channel is not reproduced on V1.11, so a read-only `ME` backup is safe on that count.
 * `ME nnn` (3 digits exactly) reads: `N` = empty channel, else `ME nnn,` + 22 fields. `ME 0`, `ME 0000`, `ME` = `?`.
 * Write: the same 22 fields; 21 (lockout left out) also accepted; 20 = `?`. A good write echoes the line.
 
@@ -251,7 +251,7 @@ third-party program.
   **Do not build `fvclone` upload, and do not send `0M PROGRAM` to the real radio, until a read is answered in
   the emulator.**
 
-## 5c. The store write over USB (measured basis for the coming "Write over USB")
+## 5c. The store write over USB: tools/fvstore.py (the measured basis of step 7's "Write over USB", 5d)
 
 Clone mode (5b) is abandoned. A development tool, `tools/fvstore.py` (not in this repository yet; it will reach
 the page as *Write over USB*), reads the settings store with Frank's `FK G`
@@ -266,7 +266,23 @@ bytes).
   at boot; 0 of 4 recalled without one).
 * **On a real radio, 2026-12-24:** a full load of memory channels plus a Frank block over `FK P`: **17,528 writes,
   0 lost, read-back match**; the channels showed after a power cycle. This is the measured basis for the page's
-  coming *Write over USB* for channels (and for group names, which Menu 810 does not load).
+  *Write over USB* for channels (and for group names, which Menu 810 does not load), section 5d.
+
+## 5d. Step 7's Write over USB (2026-12-24)
+
+* `web/py/fvusbch.py` in the page's worker: `plan` (read-only gate) dumps `channel_dump_ranges(500, 999, groups)`
+  twice per window, builds the new store with the same `fvchan.web` request the page sends (unread bytes 0xFF, a
+  synthetic .d74 header), and returns `fvstore.make_plan` for channels 500-999 + the group slots that differ (0-29;
+  30 is refused by `group_name_offset`). `write` runs `fvstore.apply` (StorePort guard, pre-read, resume, CAS,
+  resend, journal, read-back) with `progress` and `stop` hooks (new in `run_writes`); `revert=True` is Undo.
+* The page's last gate, `web/writeguard.js` `storeGuard(writes, revert)`: reads, plus exactly the planned
+  `FK P<off><old><new>` lines (Undo: `<new><old>`); any offset outside the whitelist throws before the port opens.
+  `tests/test_fvusbch.py` checks the JS whitelist equals `fvstore.allowed_offsets(500-999, 0-29)` byte for byte.
+* Journal file: `{plan, runs: [{run, at, lines: "off old new status time"}]}`; `tools/fvstore.py revert PORT
+  plan.json` undoes it from a shell.
+* Tests: `tests/test_fvusbch.py` (host + node), `web/tests/test_usbch_browser.py` (mock SerialPort: write, lost
+  replies, Stop/carry on, Undo, refusals, another writer), `tests/emu/b_usbch.py` (emulator: plan, write, power
+  cycle, recall, DMR key-up, Undo).
 
 ## 7. Open questions for the owner
 

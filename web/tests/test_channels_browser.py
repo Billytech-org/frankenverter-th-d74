@@ -70,8 +70,8 @@ def main():
         gn.nth(0).locator("input").dispatch_event("change")
         poll(page, lambda: page.locator("#c-gnames tr").nth(0).locator("input").input_value() == "Edited name 1234")
         check("cannot show" in page.locator("#c-gnames tr").nth(0).inner_text(), "a character the radio cannot show: mapped, warned")
-        check("coming" in page.locator("#c-usb-note").inner_text() and page.locator("#st-7 button:has-text('Write over USB')").count() == 0,
-              "no channel Write over USB, one-line 'coming' note")
+        check("coming" not in page.locator("#st-7").inner_text() and page.locator("#c-usb-read").count() == 1,
+              "Write over USB panel present (test_usbch_browser.py drives it)")
         fm.check()
         poll(page, lambda: rows(page)[3][1] != "")
         check(rows(page)[3][1] != "", "ticking the FM row gives it a number")

@@ -8,9 +8,10 @@
 import { loadPyodide } from "./vendor/pyodide/pyodide.mjs";
 
 const TOOLS = "/fv/tools";
-// Every file this worker fetches: seven tool scripts, verbatim copies of tools/ (web/tools/sync-payload.sh),
+// Every file this worker fetches: eight tool scripts (fvstore.py: step 7's USB write; it imports fvchan and fkcat), verbatim copies of tools/ (web/tools/sync-payload.sh),
 // and the transport glue. Nothing else.
-const TOOL_FILES = ["fkcat.py", "fvmenu.py", "frankcfg.py", "fvfav.py", "fvread.py", "fvd74.py", "fvwrite.py"];
+const TOOL_FILES = ["fkcat.py", "fvmenu.py", "frankcfg.py", "fvfav.py", "fvread.py", "fvd74.py", "fvwrite.py",
+  "fvstore.py"];
 const OUT = "/fv/work/settings.d74";
 
 let py = null;
@@ -51,6 +52,7 @@ async function boot() {
   for (const f of TOOL_FILES) py.FS.writeFile(`${TOOLS}/${f}`, await grab(`payload/tools/${f}`));
   py.FS.writeFile(`${TOOLS}/fvradio.py`, await grab("py/fvradio.py"));
   py.FS.writeFile(`${TOOLS}/fvchan.py`, await grab("py/fvchan.py"));
+  py.FS.writeFile(`${TOOLS}/fvusbch.py`, await grab("py/fvusbch.py"));
   py.runPython(`import sys\nsys.path.insert(0, "${TOOLS}")`);
   fvradio = py.pyimport("fvradio");
 }
@@ -113,8 +115,28 @@ async function chan(m) {
   say("chan-result", { id: m.id, result: res });
 }
 
+// Step 7 over USB (web/py/fvusbch.py): "chplan" reads channels 500-999 and the group names (read-only gate on the
+// page) and plans; "chwrite" writes the confirmed plan, or with revert its undo, behind the page's storeGuard.
+// "chstop" (sent while chwrite runs: Python is suspended on the port, so this handler still runs) ends the write
+// before its next byte; the result says how far it got and the journal holds every byte sent.
+let stopFlag = false;
+async function chplan(m) {
+  if (!fvradio) await boot();
+  const res = await py.pyimport("fvusbch").plan.callPromising(bridge, m.req, (s) => say("progress", { text: s }));
+  say("result", { result: JSON.parse(res) });
+}
+
+async function chwrite(m) {
+  if (!fvradio) await boot();
+  stopFlag = false;
+  const progress = (i, n) => say("progress", { i, n });
+  const res = await py.pyimport("fvusbch").write.callPromising(bridge, m.plan, !!m.revert, progress, () => stopFlag);
+  say("result", { result: JSON.parse(res) });
+}
+
 self.onmessage = async (ev) => {
   const m = ev.data;
+  if (m.cmd === "chstop") { stopFlag = true; return; }
   if (m.cmd === "serial-reply") {
     const p = pending.get(m.id);
     if (!p) return;
@@ -129,6 +151,8 @@ self.onmessage = async (ev) => {
     else if (m.cmd === "write") await write(m);
     else if (m.cmd === "d74") await d74(m);
     else if (m.cmd === "chan") await chan(m);
+    else if (m.cmd === "chplan") await chplan(m);
+    else if (m.cmd === "chwrite") await chwrite(m);
   } catch (e) {
     if (m.cmd === "chan") say("chan-result", { id: m.id, result: { ok: false, crash: true,
       message: String(e && e.message ? e.message : e) } });

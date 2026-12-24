@@ -22,7 +22,7 @@ subtitle: "TH-D74 · Frank Mode · rev 2026-12-20 · image WX"
 | Step through modes | **[MODE]** — `FM → DR → Auto (D-STAR) → DMR → P25 → NXDN → YSF → M17 → FM` |
 | Jump to a mode | **F + [\*MHz]** → `FRANK MODE`, first six rows |
 | Jump to a **destination** | the same list, scrolled past `M17` — sets mode **and** destination in one press |
-| Your **favourites** (`*` rows, under the modes) | `fvfav.py COM13 add DMR 3101 --label Alabama` · `list` · `remove N` — in force at the next open **[flashed]** |
+| Your **favourites** (`*` rows, under the modes) | `fvfav.py COM3 add DMR 3101 --label Alabama` · `list` · `remove N` — in force at the next open **[flashed]** |
 | Free band A when it says *DV is on band B* | one **[MODE]** press on band B |
 
 **Badges:** `DMR` `P25` `NXD` `YSF` `M17` = will key · `DST` = answers a heard D-STAR call · `FRK` = Frank on,
@@ -71,7 +71,7 @@ the command goes instead of voice → answer ~1 s later as a pop-up (`WX 02034 X
 (`Status: XX-ALABAMA`). **[built]** The radio returns to receive by itself ~1.1 s after the key-up, PTT held or not
 (the flashed image stays keyed while PTT is held, and then misses the answer: `WX no answer`). Refused for
 **4 min after a YSF over on DG-ID ≠ 0** (`WX wait 4m`) and for 5 s after an unanswered command. Favourite room:
-`fvfav.py COM13 add WX 21080`.
+`fvfav.py COM3 add WX 21080`.
 
 The list is generated from the hotspot's own config by `tools/frankdest.py` — change the hotspot and the
 radio is stale until a new image is built. **YSF voice has these five DG-IDs and no others** (0 = Wires-X). Full detail:
@@ -126,8 +126,8 @@ own `Id` and `Password`, not the defaults; the dashboard's last-heard must show 
 `FK` + `A` arm · `T` key · `K` keep-alive · `R` release · `Z` disarm · `S` status · `D` debug · `W` watchdog ·
 **`C` CW receive** · **`L` the CW line on the screen** · **`Q` contact log** (`FK Q<nn>` one record) ·
 **`G`/`P` the settings store**, 32 bytes read and one byte compare-and-swapped. Arm-then-key, with a ceiling
-and a dead-man timer; no unrestricted remote PTT. `fkcat.py COM13 cw` the decoder · `fvlog.py COM13 --adif
-x.adi` the log as ADIF · `fvmenu.py COM13 get|set|dump` the menus over USB (`docs/USBMENU.md`).
+and a dead-man timer; no unrestricted remote PTT. `fkcat.py COM3 cw` the decoder · `fvlog.py COM3 --adif
+x.adi` the log as ADIF · `fvmenu.py COM3 get|set|dump` the menus over USB (`docs/USBMENU.md`).
 
 ## Install wizard — **[radio]**, guide with every screen: `docs/INSTALL_GUIDE.md`
 
@@ -141,7 +141,7 @@ x.adi` the log as ADIF · `fvmenu.py COM13 get|set|dump` the menus over USB (`do
 | 4 Full Reset | `[MENU] 9 9 9` ↓↓ (Full, not Partial) `ENT` → *Are you sure?* short `[A/B]` | 610 blank, 906 back to Black |
 | 5 Restore | `[MENU] 8 1 0` pick file `ENT` → *restart now* `[A/B]` | 610 and White come back |
 | 6 Settings | **Write over USB** (Chrome/Edge, main screen): plan old → new, tick, write; or settings file + `[MENU] 810` | stopped: write again, or 810 the backup |
-| 7 Channels | optional: CPS CSV files (Anytone, OpenGD77, CHIRP) → tick, order, group → `.d74` → `[MENU] 810`, power-cycle | 500-999 only; FM unticked; group names: `[MENU] 201` (810 skips them) |
+| 7 Channels | optional: CPS CSV files (Anytone, OpenGD77, CHIRP) → tick, order, group → `.d74` → `[MENU] 810`; or **Write over USB** (Chrome/Edge: read, plan, tick, write, read back; proven on a radio 2026-12-24); power-cycle | 500-999 + used group names only; FM unticked; 810 skips group names (USB writes them); Stop: write again; Undo while open |
 | 8 Hotspot | print the sheet; same CC / NAC / RAN; offsets start at 0, then sweep `RXOffset` | `docs/FREQ_OFFSET.md` |
 | 9 Check | **Connect and read**: PASS / FAIL per value | |
 
@@ -168,7 +168,7 @@ Stock: page 17 `<CW>` = **170** Pitch Frequency (800 Hz, 100 Hz steps) and **171
 five [MODE] presses from FM, and the radio **cannot send** it.
 
 **Decoder** (`mkupdaters.sh --cwrx`): band B **CW first, then the frequency** · **volume well up** · **Menu 170**
-sets the decoder's pitch · `fkcat.py COM13 cw`. **Read the counters in this order** — a decode that lost audio
+sets the decoder's pitch · `fkcat.py COM3 cw`. **Read the counters in this order** — a decode that lost audio
 comes back confident and wrong: `windows` **advancing** (else the detector is not running) → `lost` **0** (else
 nothing is trustworthy) → `stuck` **0** (`-` = radio older than the counter) → `margin` positive *and moving* →
 the text, last.
@@ -189,7 +189,7 @@ indicator line — the TNC's strip, so APRS/KISS on (`F`+`[5]`) takes it back un
 Every contact in every mode, CW included: time, mode, caller id and call, talkgroup, frames, losses and the
 **S meter**. **128 records, a ring**, and **written to the microSD card** as the radio's own
 `KENWOOD/TH-D74/QSO_LOG/*.tsv` — the stock 24 columns, real mode in **Mode**. **656** = record at all, **180**
-= keep the file; neither erases what is held, and `fvlog.py COM13` says what reached the card. **CW needs band
+= keep the file; neither erases what is held, and `fvlog.py COM3` says what reached the card. **CW needs band
 B in CW.** No TX line of ours: the radio writes one and Frank **corrects** it (mode, Caller, Called, RPT1/2).
 **RF Power is empty on our lines on purpose** — it describes a transmission. `fvlog.py --adif mylog.adi`;
 **no date** with the clock unset. `docs/LOGGING.md`.

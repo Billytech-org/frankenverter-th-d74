@@ -391,8 +391,8 @@ The Notes column says so.
 **Group names.** The *Name on the radio* table gives each group your channels use a name (the zone name, or what
 you type; 16 characters at most). The page writes these names into the `.d74` and into the result CSV. **The
 radio's Menu 810 does not load them**: after the load the channels are there, but Menu 201 still shows the old
-names (`GRP-0`, `GRP-1`, ...). Set the names by hand in **[MENU] 2 0 1** (Group Name), or wait for *Write over USB*
-(coming), which will write them.
+names (`GRP-0`, `GRP-1`, ...). Set the names by hand in **[MENU] 2 0 1** (Group Name), or use *Write over USB*
+(below), which writes them.
 
 ![The channel list. The FM rows are unticked and have no channel number. Row 1 is in two zones and its note says
 which one was used. The two rows with ✖ cannot be imported.](journey/img/install_page_7_channels_list.png)
@@ -417,8 +417,34 @@ radio back the way it was.
 
 ![The download panel after Make.](journey/img/install_page_7_channels_done.png)
 
-**Write over USB** for channels is not on the page yet. The page says *coming*. For now the channels go in with
-the file and Menu 810, and the group names in Menu 201.
+**Or: Write over USB** (Chrome or Edge on a desktop computer, the radio on USB as in step 6). This puts the channels
+and the group names straight into the radio, with no card and no Menu 810. It writes only channels 500-999 and the
+names of the groups your channels use. Proven on a real radio on 2026-12-24 (a channel written to 600 over USB,
+every byte read back, the channel there after the power cycle).
+
+1. Press **Read the radio and plan the write**. The browser asks for the port the first time: pick the TH-D74. The
+   page reads channels 500-999 and the 30 group names, each part twice, and writes nothing. That takes about a
+   minute (the first time also loads the page's Python, about 13 MB).
+2. The page says how many channels and group names differ from the radio, how many bytes that is and about how
+   long it takes (about 0.07 s a byte; a full block of 500 channels is roughly 20 minutes).
+
+   ![The plan: 3 channels and 1 group name, 142 bytes.](journey/img/install_page_7_usb_plan.png)
+
+3. Tick *I have saved a Menu 800 backup* and press **Write over USB**. A progress bar shows the bytes. **Stop**
+   ends the write before the next byte; press **Write over USB** again later and it carries on where it stopped.
+   A channel is marked in use only by its last byte, so a stopped write never leaves a half channel in your list.
+4. At the end the page reads back every byte it wrote and compares it. Then **switch the radio off and on once**:
+   the radio builds its channel list when it starts, so the new channels show only after the restart.
+5. While the page is open, **Undo** puts back every byte the write changed (then power-cycle again).
+   **Download the journal** saves the plan with the old value of every byte and each run's log; keep it with your
+   backup.
+
+![After the write: power-cycle, Undo, the journal.](journey/img/install_page_7_usb_done.png)
+
+Only the record, flag and name of channels 500-999 and the name slots of the groups your channels use can be
+written; channels 0-499, the Weather group and every other setting are refused twice (in the page's Python and
+again in the page's own last gate before the USB port). Every byte is written only if the radio still holds the
+value that was read; if anything else changed it, the write stops before sending anything.
 
 **What can go wrong**
 

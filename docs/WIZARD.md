@@ -46,8 +46,9 @@ in *Build order*.
    template) → a table to tick, order and group → channels 500-999 written into a copy of the step-6 file (or
    step-2 backup) for Menu 810, plus a result CSV. Design and decisions: `docs/CHANNELS_IMPORT.md`; user guide:
    `docs/INSTALL_GUIDE.md` *Step 7*. Group names are written into the `.d74`, but Menu 810 does not load them
-   (measured, gate G): the user sets them in Menu 201. USB write for channels: not on the page yet (coming); its
-   measured basis is the `FK P` store write in `docs/CHANNELS_IMPORT.md` 5c.
+   (measured, gate G): the user sets them in Menu 201, or **Write over USB** (W5): read
+   500-999 + group names, plan, confirm, `FK P` write with Stop / carry on, read-back, power-cycle, Undo + journal
+   (`web/py/fvusbch.py` over `tools/fvstore.py`; gate `writeguard.js` `storeGuard`; `docs/CHANNELS_IMPORT.md` 5d).
 8. **Hotspot sheet.** A printable page of the settings a Pi-Star / WPSD hotspot needs for these ids: DMR id, NXDN
    id, call sign, colour code, YSF / P25 / NXDN startup reflectors from the favourites, and a plain warning that
    RX/TX offsets are radio-specific (the owner's radio needs `RXOffset=-1050` because its TCXO is 3 ppm low,

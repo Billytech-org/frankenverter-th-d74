@@ -220,12 +220,12 @@ built-in row does — sets the mode and writes its destination — and they need
 They are set from a computer over USB, with the radio on the main screen:
 
 ```
-python3 tools/fvfav.py COM13 add DMR 31015 --label "Central AL"   # label: 10 characters at most
-python3 tools/fvfav.py COM13 add YSF 2 --label "US Amer"           # YSF: the DG-ID
-python3 tools/fvfav.py COM13 add M17 M17-M17                       # M17: the destination name
-python3 tools/fvfav.py COM13 list
-python3 tools/fvfav.py COM13 remove 2
-python3 tools/fvfav.py COM13 clear
+python3 tools/fvfav.py COM3 add DMR 31015 --label "Central AL"   # label: 10 characters at most
+python3 tools/fvfav.py COM3 add YSF 2 --label "US Amer"           # YSF: the DG-ID
+python3 tools/fvfav.py COM3 add M17 M17-M17                       # M17: the destination name
+python3 tools/fvfav.py COM3 list
+python3 tools/fvfav.py COM3 remove 2
+python3 tools/fvfav.py COM3 clear
 ```
 
 **A change is in force at the next F + [\*MHz]** — the list reads them every time it opens; no restart. They
@@ -252,7 +252,7 @@ Under the YSF rooms, a `[Wires-X]` group:
 | `Status: unknown` → `Status: PARROT`, `Status: not linked`, `Status: fail 02034` … | the **status row**: what the last answer said (a linked room by its name; the pop-up has the number too). Choosing it arms a **status request** **[built]** (flashed: `WX ?`, `WX 00001 PARROT` …) |
 | `WX Disconnect` | arms **DISCONNECT** |
 | `WX>00001 Parrot`, `WX>02034 XX-Alabama`, `WX>00112 US-AMERICA`, `WX>10200 US-North A` | arms **CONNECT** to that room (00001 is YSFGateway's own parrot) |
-| `*WX>21080 America` | a favourite room: `fvfav.py COM13 add WX 21080 --label America` (§2.3a) |
+| `*WX>21080 America` | a favourite room: `fvfav.py COM3 add WX 21080 --label America` (§2.3a) |
 
 **Choosing a row transmits nothing.** It sets band A to YSF on **DG-ID 0** (Menu 680 becomes 0), arms the command
 and says `WX armed: press PTT`. **Then press PTT and let go** — half a second is plenty. That press sends the command
@@ -307,11 +307,15 @@ becomes a DV channel with RPT1 = `DMR<slot>C<cc>`, UR = the talkgroup (`TG91`, a
 private id) and RPT2 = `FRANK  G`. FM rows come in unticked; tick the ones you want. Zones map to the 30 memory
 groups (0-29), first zone only for a channel in several. Group names (the zone name or your edit, 16 characters)
 are written into the `.d74` and the result CSV, but **Menu 810 does not load them** (measured in the emulator):
-set them in **Menu 201** (Group Name), or wait for the USB write. The channels go only into **500-999** (start 500, 500 at most); channels 0-499 are never changed, and
+set them in **Menu 201** (Group Name), or use **Write over USB**, which writes them. The channels go only into **500-999** (start 500, 500 at most); channels 0-499 are never changed, and
 a used channel in 500-999 that a row lands on is replaced unless you untick *replace*. Rows the TH-D74 cannot hold
 (cross-band TX, All Call) are refused with a note. The output is a copy of your step-6 file (or step-2 backup)
 with the channels in it: copy it to `SETTINGS/DATA`, load it with Menu 810, then switch the radio off and on once.
-A CSV of the result comes with it. Writing channels over USB is not on the page yet (the page says *coming*). Tested on
+A CSV of the result comes with it. Or **Write over USB** **[radio]** (Chrome/Edge on a desktop computer): writes only
+channels 500-999 and the names of the groups your channels use. It reads 500-999 and the group names (twice), shows the byte count and time, then writes with `FK P` compare-and-swap (lost replies settled by a
+read, Stop and carry on, read-back of every touched window), asks for a power cycle, and offers Undo and a journal
+file; it writes the group names too (`tools/fvstore.py` under the page's Python, `docs/CHANNELS_IMPORT.md` 5c). **Proven on a real radio 2026-12-24:** 45 bytes written to
+channel 600 over USB, none lost, every byte read back, and the channel shows after the power cycle. Tested on
 the host and in headless Chromium; in the emulator a Menu 800 backup through the importer and Menu 810 gave
 channels 500-504 with their routes, 0-499 unchanged, and DMR key-ups that decoded to the planned talkgroup,
 colour code and slot.
@@ -568,8 +572,8 @@ None of these is needed to use the radio. They exist because the radio cannot me
 | `tools/armpatch.py`, `armbuild.py`, `armhook.py` | Build and place the ARM patch |
 | `tools/mkupdaters.sh` | Builds *and verifies* the updaters — the one entry point |
 | `tools/frankcfg.py` | Writes the settings block to a microSD card |
-| `tools/fkcat.py`, `catbridge.py` | The `FK` CAT commands over USB, and the bridge to a remote serial port. `fkcat.py COM13 cw` is a live view of the CW decoder **[radio]** |
-| `tools/fvlog.py` | Reads the contact log off the radio and writes **ADIF**, which every logging program imports — `fvlog.py COM13 --adif out.adi` **[radio]** |
+| `tools/fkcat.py`, `catbridge.py` | The `FK` CAT commands over USB, and the bridge to a remote serial port. `fkcat.py COM3 cw` is a live view of the CW decoder **[radio]** |
+| `tools/fvlog.py` | Reads the contact log off the radio and writes **ADIF**, which every logging program imports — `fvlog.py COM3 --adif out.adi` **[radio]** |
 | `tools/postflash.py` | **The whole post-flash battery in one command** — waits for the port to come back without ever opening it, puts a fresh bridge up, checks the image landed (`FK` word count against this source tree), fv_stat sanity including the DSP block counters actually advancing, that stock CAT still answers, that the PTT gate arms and disarms *without keying*, the CW speaker capture, then seeded receive and keyed transmit for every mode against the hotspot. Writes `report.json`. **[air]** |
 | `tools/nightrun.py` | One mode at a time, unattended, over and over: key up, read the hotspot's log, then wait for the parrot to come back |
 | `tools/fvlogo.py` | Replaces the boot splash (picture 592 of a self-describing PNG bank) — `docs/BOOTLOGO.md` **[flashed]**; `mkupdaters.sh --splash PNG` puts it in an updater (§8.2) **[built]** |
@@ -578,7 +582,7 @@ None of these is needed to use the radio. They exist because the radio cannot me
 | `host/fv_dvnet.c`, `host/fv_ysfnet.c`, `tools/dv_send.py`, `ysf_send.py` | Per-mode network seeders — generate real frames and send them to a hotspot, which is how each mode was proved on receive |
 | **Franken-Suite** (a separate project) | The cross-platform desktop app: channel editor over the fully decoded 40-byte memory record, mode editor, emulator launcher |
 | **The web page** (`web/`) | The install wizard: your details, the backup, the patcher (the same tools in the browser, no upload — `docs/WEBPATCH.md`), full reset, restore, a settings file, a channels import (step 7), a hotspot sheet; step 9, *Your radio now*, reads the radio over USB (below) |
-| `tools/fvread.py` | Reads the radio's model, Frank, Menu 610 and the ids, read only — `fvread.py COM13` |
+| `tools/fvread.py` | Reads the radio's model, Frank, Menu 610 and the ids, read only — `fvread.py COM3` |
 | `tools/fvd74.py` | Checks a Menu 800 backup and writes a call sign, ids, timeslot, colour code and favourites into a copy of it for Menu 810 — `fvd74.py backup.d74 -o new.d74 --call N0CALL --dmr-id 3112345 --nxdn-id 1234` |
 
 ## 8.1 The `FK` CAT commands **[air]**
@@ -611,10 +615,10 @@ itself. There is no unrestricted remote PTT and there will not be one.
 survives a power cycle exactly as one typed on the keypad does:
 
 ```
-tools/fvmenu.py COM13 get 1024          # read it
-tools/fvmenu.py COM13 set 1024 00       # change it
-tools/fvmenu.py COM13 dump before.bin   # all of it, for a backup or a diff
-tools/fvfav.py COM13 add DMR 3101       # a favourite in the destination list (§2.3a)
+tools/fvmenu.py COM3 get 1024          # read it
+tools/fvmenu.py COM3 set 1024 00       # change it
+tools/fvmenu.py COM3 dump before.bin   # all of it, for a backup or a diff
+tools/fvfav.py COM3 add DMR 3101       # a favourite in the destination list (§2.3a)
 ```
 
 **Every write is a compare-and-swap.** The tool reads the byte, tells the radio what it read, and the radio
@@ -666,7 +670,7 @@ page and every radio screen it touches on both Menu 906 backgrounds, what can go
    everything back. Keep the radio on its main screen and do not transmit while it writes. The page may only send
    reads and `FK P` to the bytes of the plan you confirmed; a transmit, key or menu command, or a write anywhere
    else, is refused twice before the cable (in the Python and in the page). From a command line:
-   `tools/fvwrite.py COM13 --call … --dmr-id … [--nxdn-id …] [--fav DMR:3101:LABEL] [--dry-run | --check]`.
+   `tools/fvwrite.py COM3 --call … --dmr-id … [--nxdn-id …] [--fav DMR:3101:LABEL] [--dry-run | --check]`.
    **The settings file works in every browser:** the page writes your details into a copy of the backup, reads the copy back and shows every
    value, and offers it as `mmddyyyy_hhmmss.d74`. Copy it to `SETTINGS/DATA` and load it with Menu 810. Only
    the fields entered change: Menu 610's entry and selection, the Frank block's DMR id, timeslot and receive /
@@ -675,8 +679,9 @@ page and every radio screen it touches on both Menu 906 backgrounds, what can go
 7. **Channels** (optional) **[host]**: the codeplug importer (§2.3c). CSV files from Anytone, OpenGD77, CHIRP or the
    template; a table to tick, order and group the rows; the channels go into 500-999 of a copy of the step-6 file
    (or step-2 backup), read back before it is offered; load it with Menu 810, then power-cycle. Also a CSV of the
-   result. Group names go into the file, but Menu 810 does not load them: set them in Menu 201. *Write over USB*
-   for channels: coming.
+   result. Group names go into the file, but Menu 810 does not load them: set them in Menu 201. Or *Write over USB*
+   **[radio]** (Chrome / Edge; proven on a real radio 2026-12-24): only 500-999 + the used group names; read them,
+   plan (count, time), confirm, write with `FK P` (Stop / carry on), read back every byte, switch the radio off and on; Undo and a journal file while the page is open. Group names included.
 8. **Hotspot sheet**, printable: call sign, DMR id, colour code, NXDN id and RAN, P25 NAC, P25 / NXDN startup
    reflectors and DG-IDs from the favourites, with the `MMDVMHost.ini` keys, and the warning that RX / TX offsets
    belong to the radio: start at 0 and adjust.
@@ -712,7 +717,7 @@ uses it again without asking. The first read loads Python into the page, a few s
 before it reaches the cable, once in the Python that speaks the protocol and once in the page's last step before
 the port. What it can say when it cannot read: *no WebSerial*, *no port chosen*, *the port is busy*, *no answer
 from the radio* (off, or the wrong port: the port stays listed while the radio is off), *Frank not installed*
-(stock firmware), *connection lost*. The same read runs from a command line as `tools/fvread.py COM13`.
+(stock firmware), *connection lost*. The same read runs from a command line as `tools/fvread.py COM3`.
 Tested against a mock radio in the browser, against the emulator, and on the owner's radio (2026-12-22, every row
 correct).
 
@@ -867,7 +872,7 @@ owner's radio is `..._CWLINE2.exe` and the one waiting is `..._CWLINE3.exe`. `do
    changed.](img/m55_menu170_pitch.png)
 4. **Watch the screen.** The decoded text appears on the band's own indicator line, at the right-hand end —
    eleven characters, scrolling, white. See 11.2.
-5. On the computer, for the diagnostics the screen cannot show: `python3 tools/fkcat.py COM13 cw`
+5. On the computer, for the diagnostics the screen cannot show: `python3 tools/fkcat.py COM3 cw`
 
 Read the output in this order, because the first two decide whether the rest means anything:
 
@@ -901,7 +906,7 @@ which TNC you are running and how fast. That is deliberate: hiding it would cont
 deliberately switched on. Switch the TNC off and the line comes back on its own.
 
 One consequence worth knowing: because Frank yields on **both** bands rather than just the TNC's data band,
-APRS on band A will also suppress a CW line on band B. The cable (`fkcat.py COM13 cw`) is unaffected and shows
+APRS on band A will also suppress a CW line on band B. The cable (`fkcat.py COM3 cw`) is unaffected and shows
 the decode either way.
 
 **It draws on the radio.** 412 host checks cover the drawing rules and 18 more run it in the emulator — the line
@@ -914,13 +919,13 @@ it. The answer is not a row of dits: the radio's detector **latched**, read key-
 line at the first thing it decoded. That is a real fault with a real fix, and it is §11.3.
 
 If the line is not there and you expected it, ask the radio rather than guessing — `python3 tools/fkcat.py
-COM13 cwline` answers with one of three things: which band is showing what, "a TNC is running and Frank
+COM3 cwline` answers with one of three things: which band is showing what, "a TNC is running and Frank
 yields the strip to it", or "no band in CW with text decoded". A blank strip looks identical in all three
 cases from the front of the radio.
 
 ## 11.3 When the line freezes: the latch, and the watchdog **[radio]**
 
-**The symptom.** The decoded line shows a character or two and then never changes again, and `fkcat.py COM13 cw`
+**The symptom.** The decoded line shows a character or two and then never changes again, and `fkcat.py COM3 cw`
 reads `key DOWN` on every single poll, with a large `margin` that does not move. It looks exactly like a dead
 decoder from the front of the radio.
 
@@ -936,7 +941,7 @@ legitimate element, which is a 720 ms dah at the decoder's slowest speed — thr
 emitting a character, and **re-primes** the floor so the next quiet window measures it again from scratch.
 Merely releasing the key would re-latch on the very next window against the same stale floor.
 
-**How to tell whether your radio has it.** `fkcat.py COM13 cw` shows a `stuck` column:
+**How to tell whether your radio has it.** `fkcat.py COM3 cw` shows a `stuck` column:
 
 | `stuck` reads | Meaning |
 |---|---|
@@ -966,7 +971,7 @@ it happens, and `tools/fvlog.py` turns the lot into **ADIF**, which every loggin
 | **What is kept** | the time, the mode, the caller's id and call sign, the talkgroup, and how many voice frames arrived and how many were lost |
 | **CW** | a record of its own holding the decoded line, written when the line stops growing — so one message is one record, not one per letter |
 | **Turning it off** | **Menu 656 `QSO Log`**, `Off` / `On`, default `On` |
-| **Getting it out** | the microSD card (§12.1), or `python3 tools/fvlog.py COM13 --adif mylog.adi` |
+| **Getting it out** | the microSD card (§12.1), or `python3 tools/fvlog.py COM3 --adif mylog.adi` |
 
 **`Off` stops new records being written. It does not erase the ones already there**, and they can still be read
 out — which is what the switch honestly means.
@@ -1011,7 +1016,7 @@ the screen and nothing about logging can make the radio slower to answer a key.
 **`FK Q` says which it is.** The reply carries a ready flag and three counters, so you can ask the radio why
 your log is empty instead of guessing:
 
-    python3 tools/fvlog.py COM13
+    python3 tools/fvlog.py COM3
     # radio holds 7 record(s); 7 written since power-on; 0 scrolled out of the ring
     # microSD: ready - a card is mounted and Menu 180 QSO Log is On; 7 line(s) written to the radio's own QSO log
 

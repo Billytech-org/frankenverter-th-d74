@@ -438,7 +438,7 @@ def show_plan(p, out=print):
 
 def main(argv=None):
     ap = argparse.ArgumentParser(description=__doc__.split("\n")[0])
-    ap.add_argument("port", help="COM13, or host:port of a tools/catbridge.py / the emulator's CAT socket")
+    ap.add_argument("port", help="COM3, or host:port of a tools/catbridge.py / the emulator's CAT socket")
     ap.add_argument("--call", required=True)
     ap.add_argument("--memo")
     ap.add_argument("--entry", type=int)

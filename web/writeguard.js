@@ -96,3 +96,61 @@ export function channelGuard(lines) {
   guard.channels = planned;
   return guard;
 }
+
+// ---- channel store writes (wizard step 7 "Write over USB", docs/CHANNELS_IMPORT.md section 5c) -------------------
+// tools/fvstore.py / web/py/fvusbch.py write channels as FK P byte compare-and-swaps. The page may touch the record
+// (40 B), flag (4 B) and name (16 B) of channels 500-999 (the Frank block) and the 16-byte name slots of groups 0-29,
+// never group slot 30 (Weather) and nothing else. tests/test_fvusbch.py compares this whitelist with fvstore's
+// allowed_offsets byte for byte and these constants with web/py/fvchan.py.
+export const FLAGS_OFFSET = 0x2000, FLAG_LEN = 4;
+export const RECORD_OFFSET = 0x4000, RECORD_LEN = 40, RECORDS_PER_BLOCK = 6, BLOCK_LEN = 0x100;
+export const NAME_OFFSET = 0x10000, NAME_LEN = 16;
+export const GROUP_NAME_OFFSET = 0x14800, GROUP_NAME_LEN = 16, GROUP_SLOTS = 30;
+export const STORE_FIRST = 500, STORE_LAST = 999;
+
+const STORE_OK = (() => {
+  const s = new Set();
+  const add = (a, n) => { for (let i = 0; i < n; i++) s.add(a + i); };
+  for (let n = STORE_FIRST; n <= STORE_LAST; n++) {
+    add(FLAGS_OFFSET + n * FLAG_LEN, FLAG_LEN);
+    add(RECORD_OFFSET + Math.floor(n / RECORDS_PER_BLOCK) * BLOCK_LEN + (n % RECORDS_PER_BLOCK) * RECORD_LEN, RECORD_LEN);
+    add(NAME_OFFSET + n * NAME_LEN, NAME_LEN);
+  }
+  add(GROUP_NAME_OFFSET, GROUP_NAME_LEN * GROUP_SLOTS);
+  return s;
+})();
+
+export function storeAllowed(off) {
+  return STORE_OK.has(off);
+}
+
+// A guard for one channel write session, from the plan's writes [[off, old, new], ...]: a line passes if it is an
+// allowed read or exactly `FK P<off><old><new>` of a planned write (with `revert`, `FK P<off><new><old>`: the undo).
+// Throws at once if the plan names a byte outside the whitelist.
+export function storeGuard(writes, revert) {
+  const lines = new Set();
+  for (const w of writes) {
+    const [off, a, b] = w.map(Number);
+    if (!Number.isInteger(off) || !storeAllowed(off)) {
+      throw new Error(`refused: the plan writes outside channels 500-999 and group names 0-29 (0x${Number(off).toString(16)}); nothing was sent`);
+    }
+    if (![a, b].every((x) => Number.isInteger(x) && x >= 0 && x <= 255)) {
+      throw new Error("refused: a planned byte is not 0-255; nothing was sent");
+    }
+    const hx = (n, d) => n.toString(16).toUpperCase().padStart(d, "0");
+    lines.add("FK P" + hx(off, 5) + (revert ? hx(b, 2) + hx(a, 2) : hx(a, 2) + hx(b, 2)));
+  }
+  const ok = (line) => readAllowed(line) || lines.has(line);
+  const guard = (text) => {
+    const parts = String(text).split("\r");
+    if (parts[parts.length - 1] !== "") {
+      throw new Error(`refused: unterminated command ${JSON.stringify(parts[parts.length - 1])}; nothing was sent`);
+    }
+    for (const line of parts.slice(0, -1)) {
+      if (!ok(line)) throw new Error(`refused: ${JSON.stringify(line)} is not a read or a planned channel byte; nothing was sent`);
+    }
+  };
+  guard.allowed = ok;
+  guard.lines = lines;
+  return guard;
+}

@@ -9,7 +9,8 @@
 // Everything the user types or picks stays in this tab's memory: no storage, no upload, no request.
 //
 // SPDX-License-Identifier: LicenseRef-BICAT-Proprietary  (c) 2026 Billy G. Alexander
-import { readRadio, backupFile, channelsFile, hasSerial, planWrite, writePlan, radioBusy, setCheckForm } from "./radio.js";
+import { readRadio, backupFile, channelsFile, hasSerial, planWrite, writePlan, radioBusy, setCheckForm, planChannels,
+  writeChannels, stopChannels } from "./radio.js";
 
 const $ = (id) => document.getElementById(id);
 
@@ -753,6 +754,104 @@ $("c-make").addEventListener("click", async () => {
   $("c-done").hidden = false;
   $("nav-7").textContent = "✓ file made";
 });
+
+// ------------------------------------------------------------------------------------ step 7: Write over USB
+// docs/CHANNELS_IMPORT.md 5c. Read channels 500-999 + group names (read-only gate), plan with web/py/fvusbch.py
+// (tools/fvstore.py), confirm, write byte by byte (compare-and-swap) behind web/writeguard.js storeGuard, read back.
+// The plan and every run's journal stay in this tab: Undo writes the plan backwards; the journal file holds the
+// old value of every byte the plan touches.
+const CU = { plan: null, info: null, journal: [], url: null, stopped: false };
+
+function cuErr(title, msg) {
+  $("c-usb-err-t").textContent = title;
+  $("c-usb-err-m").textContent = msg;
+  $("c-usb-err").hidden = !title;
+}
+
+const cuLost = (res) => (res.journal || "").split("\n").filter((l) => / \? /.test(l)).length;
+const cuTime = (s) => (s < 90 ? `${Math.max(1, Math.round(s))} s` : `${Math.round(s / 60)} min`);
+
+function cuJournal(res, what) {
+  if (res && res.journal) CU.journal.push({ run: what, at: new Date().toISOString(), lines: res.journal.trim().split("\n") });
+  if (CU.url) URL.revokeObjectURL(CU.url);
+  const doc = { tool: "FrankenVerter wizard step 7, Write over USB", plan: CU.plan, runs: CU.journal,
+    note: "plan.writes is [offset, old, new] for every byte; run lines are 'offset old new status time'. " +
+      "tools/fvstore.py revert PORT plan.json puts the old values back." };
+  CU.url = URL.createObjectURL(new Blob([JSON.stringify(doc)], { type: "application/json" }));
+  $("c-usb-jl").href = CU.url;
+}
+
+function cuBusy(on, writing) {
+  for (const id of ["c-usb-read", "c-usb-go", "c-usb-undo"]) $(id).disabled = on;
+  if (!on) $("c-usb-go").disabled = !($("c-usb-ok").checked && CU.plan && CU.info.writes);
+  $("c-usb-stop").hidden = !writing;
+  $("c-usb-stop").disabled = false;
+  $("c-usb-bar").hidden = !writing;
+}
+
+$("c-usb-read").addEventListener("click", async () => {
+  cuErr("");
+  $("c-usb-plan").hidden = true;
+  $("c-usb-done").hidden = true;
+  CU.plan = null;
+  CU.journal = [];
+  cuBusy(true);
+  const r = await planChannels(chReq(), (t) => { $("c-usb-state").textContent = t; });
+  cuBusy(false);
+  if (!r.ok) { cuErr(r.title || "Could not plan", r.message); $("c-usb-state").textContent = "Nothing was written."; return; }
+  CU.plan = r.plan;
+  CU.info = r;
+  $("c-usb-state").textContent = `read ${r.read.windows} windows in ${cuTime(r.read.seconds)}. Nothing was written.`;
+  $("c-usb-sum").textContent = r.writes
+    ? `${r.count} channel(s) from channel ${r.start}: ${r.changed.length} channel(s) (${r.changed[0]}-` +
+      `${r.changed[r.changed.length - 1]}) and ${r.groups.length} group name(s)${r.groups.length ? " (" + r.groups.join(", ") + ")" : ""} ` +
+      `differ from the radio: ${r.writes} byte write(s), about ${cuTime(r.seconds)} including the read-back.`
+    : "The radio already holds every one of these channels and names: nothing to write.";
+  $("c-usb-plan").hidden = false;
+  cuBusy(false);
+});
+$("c-usb-ok").addEventListener("change", () => cuBusy(false));
+
+async function cuRun(revert) {
+  cuErr("");
+  cuBusy(true, true);
+  const t0 = Date.now();
+  $("c-usb-bar").value = 0;
+  const res = await writeChannels(CU.plan, revert, (i, n) => {
+    $("c-usb-bar").value = i / n;
+    const left = ((Date.now() - t0) / i) * (n - i) / 1000;
+    $("c-usb-pct").textContent = `${i} of ${n}, about ${cuTime(left)} left`;
+  });
+  cuBusy(false);
+  $("c-usb-pct").textContent = "";
+  cuJournal(res, revert ? "undo" : "write");
+  const what = revert ? "Undo" : "The write";
+  if (res.ok && res.kind === "done") {
+    $("c-usb-msg").textContent = (revert
+      ? `Undone: ${res.sent} byte(s) put back and every touched part read back as it was before. `
+      : `${res.sent} byte(s) written` + (cuLost(res) ? ` (${cuLost(res)} lost repl${cuLost(res) === 1 ? "y" : "ies"} ` +
+        "settled by reading the byte back)" : "") + " and every touched part read back: the radio holds the plan. ") +
+      "Now switch the radio off and on once: the channels appear after the restart.";
+  } else if (res.kind === "stopped") {
+    $("c-usb-msg").textContent = `${what} stopped after ${res.done} of ${res.todo} byte(s). Every channel is either ` +
+      "as it was or complete except for one that is not yet marked in use. Press the same button again to carry on " +
+      "from there, or Undo to put back what was written.";
+  } else {
+    cuErr(res.kind === "refused" ? "A write was refused" : res.kind === "mismatch" ? "The read-back does not match"
+      : "The write did not finish", (res.message || "") + (res.mismatch && res.mismatch.length
+      ? ` ${res.mismatch.length} byte(s) differ.` : "") + " The journal below holds every byte sent; Undo puts them back.");
+  }
+  $("c-usb-done").hidden = !CU.journal.length && !res.ok;
+  $("c-usb-undo").hidden = !CU.journal.length;
+  $("nav-7").textContent = res.ok && res.kind === "done" && !revert ? "✓ written" : "";
+}
+$("c-usb-go").addEventListener("click", () => cuRun(false));
+$("c-usb-undo").addEventListener("click", () => cuRun(true));
+$("c-usb-stop").addEventListener("click", () => { $("c-usb-stop").disabled = true; stopChannels(); });
+if (!hasSerial) {
+  $("c-usb-read").disabled = true;
+  $("c-usb-state").textContent = "This browser has no WebSerial: use Chrome or Edge, or the .d74 file above.";
+}
 
 document.addEventListener("fv-patched", () => { $("nav-3").textContent = "✓ patched"; });
 

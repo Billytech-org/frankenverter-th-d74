@@ -13,7 +13,7 @@
 //
 // SPDX-License-Identifier: LicenseRef-BICAT-Proprietary  (c) 2026 Billy G. Alexander
 import { assertReadOnly } from "./readonly.js";
-import { writeGuard } from "./writeguard.js";
+import { writeGuard, storeGuard } from "./writeguard.js";
 
 const $ = (id) => document.getElementById(id);
 const OVERALL_MS = 120000;           // Pyodide's first load plus a silent radio's retries fit well inside this
@@ -395,6 +395,41 @@ export async function writePlan(plan, progress) {
       message: res.message + (opened ? " The radio may be partly written." : " Nothing was written.") });
   }
   return Object.assign(res.result, { sent: res.sent });
+}
+
+// Step 7 over USB, first half: read channels 500-999 and the group names (READ ONLY, twice per window) and plan the
+// byte writes (web/py/fvusbch.py plan). Resolves with the worker's { ok, plan, writes, seconds, changed, groups, ... }
+// or a failure. progress(text) while it reads.
+export async function planChannels(req, progress) {
+  const res = await session({ cmd: "chplan", req: JSON.stringify(req) }, assertReadOnly,
+    (p) => progress(typeof p === "object" ? p.text || "" : p), WRITE_MS);
+  if (!res.ok) return res;
+  if (!res.result.ok) {
+    if (res.result.kind === "values") return { ok: false, title: "These channels cannot be written", message: res.result.message };
+    return readFailure(res);
+  }
+  return res.result;
+}
+
+// Step 7 over USB, second half: write the confirmed plan (revert: its undo) behind storeGuard, built from the plan's
+// own writes before the port is opened. Resolves with fvusbch.write's result ({ ok, kind: done | stopped | mismatch
+// | refused | link, sent, lost, done, todo, journal, mismatch }) plus `sent_lines`, or a session failure.
+// progress(i, n) per byte. stopChannels() asks the running write to end before its next byte.
+export async function writeChannels(plan, revert, progress) {
+  let gate;
+  try {
+    gate = storeGuard(plan.writes, !!revert);
+  } catch (e) {
+    return { ok: false, kind: "refused", title: "A write was refused", message: e.message, journal: "" };
+  }
+  const res = await session({ cmd: "chwrite", plan: JSON.stringify(plan), revert: !!revert }, gate,
+    (p) => { if (typeof p === "object" && p.n) progress(p.i, p.n); }, WRITE_MS * 4);
+  if (!res.ok) return Object.assign(res, { kind: "interrupted", journal: "" });
+  return Object.assign(res.result, { sent_lines: res.sent });
+}
+
+export function stopChannels() {
+  if (worker && busy) worker.postMessage({ cmd: "chstop" });
 }
 
 const RECOVER_JS = "Read the radio again in step 9, then press Write over USB again: it writes only what is still " +

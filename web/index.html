@@ -462,7 +462,7 @@
     to merge them. A channel in several zones goes to its first zone. The groups your channels use get their
     name written into the file (Menu 201 "Group Name": 16 characters at most); the other groups and their names are
     left alone. The radio's Menu 810 does not load group names (measured): the channels go in, the names stay as they
-    were. Set them in Menu 201, or wait for Write over USB (coming).</p>
+    were. Set them in Menu 201, or use Write over USB below: it writes the names too.</p>
     <table class="sheet-t"><thead><tr><th>Zone</th><th>Group</th></tr></thead><tbody id="c-groups"></tbody></table>
     <table class="sheet-t" id="c-gnames-t"><thead><tr><th>Group</th><th>Name on the radio</th><th>Now</th><th>Notes</th></tr></thead>
     <tbody id="c-gnames"></tbody></table>
@@ -482,8 +482,32 @@
       <p><a id="c-dl" class="dl" download>Download <span id="c-dl-name"></span></a></p>
       <p id="c-done-msg"></p>
     </div>
-    <p class="note" id="c-usb-note">Write over USB: coming (the radio's <code>ME</code> write is not measured yet); for now
-    the channels go in with the file and Menu 810, as in step 5.</p>
+    <div id="c-usb">
+      <h3>Or: Write over USB</h3>
+      <p class="note" id="c-usb-note">Chrome or Edge on a desktop computer, the radio on USB as in step 6. The page reads
+      channels 500-999 and the group names from the radio (each part twice), shows what would change, and after you
+      confirm writes only those bytes: channels 500-999 and the names of the groups your channels use. Channels 0-499,
+      the Weather group and every other setting are never touched. Every byte is written only if the radio still
+      holds the value that was read, and read back at the end. About 0.07 s a byte: a full block of 500 channels is
+      roughly 20 minutes. Keep your step-2 backup: it is the way back if anything goes wrong.</p>
+      <p><button id="c-usb-read" type="button">Read the radio and plan the write</button>
+      <span id="c-usb-state" class="note"></span></p>
+      <div id="c-usb-err" class="rp-error" hidden><h3 id="c-usb-err-t"></h3><p id="c-usb-err-m"></p></div>
+      <div id="c-usb-plan" hidden>
+        <p id="c-usb-sum"></p>
+        <p><label><input type="checkbox" id="c-usb-ok"> I have saved a Menu 800 backup (step 2) and want these
+        channels written into the radio</label></p>
+        <p><button id="c-usb-go" type="button" disabled>Write over USB</button>
+        <button id="c-usb-stop" type="button" class="b2" hidden>Stop</button>
+        <progress id="c-usb-bar" max="1" value="0" hidden></progress> <span id="c-usb-pct" class="note"></span></p>
+      </div>
+      <div id="c-usb-done" class="okbox" hidden>
+        <p id="c-usb-msg"></p>
+        <p><button id="c-usb-undo" type="button" class="b2">Undo: put the radio's bytes back</button>
+        <a id="c-usb-jl" class="dl" download="frank_channels_journal.json">Download the journal (backup of every byte
+        changed)</a></p>
+      </div>
+    </div>
   </div>
 </section>
 

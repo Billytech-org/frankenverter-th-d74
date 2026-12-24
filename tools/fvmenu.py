@@ -1,15 +1,15 @@
 #!/usr/bin/env python3
 """fvmenu.py - read, write and FIND the radio's menu settings over USB.
 
-    fvmenu.py COM13 get 1024              32 bytes of the settings store at 0x01024
-    fvmenu.py COM13 get 1024 --len 2      just the two bytes
-    fvmenu.py COM13 set 1024 00           compare-and-swap: set the byte to 0x00
-    fvmenu.py COM13 set 0FF0 06 00 02     three bytes, each a compare-and-swap
-    fvmenu.py COM13 dump before.bin       the whole 0x50000-byte store (takes a few minutes)
-    fvmenu.py COM13 dump a.bin --from 1000 --to 1100
+    fvmenu.py COM3 get 1024              32 bytes of the settings store at 0x01024
+    fvmenu.py COM3 get 1024 --len 2      just the two bytes
+    fvmenu.py COM3 set 1024 00           compare-and-swap: set the byte to 0x00
+    fvmenu.py COM3 set 0FF0 06 00 02     three bytes, each a compare-and-swap
+    fvmenu.py COM3 dump before.bin       the whole 0x50000-byte store (takes a few minutes)
+    fvmenu.py COM3 dump a.bin --from 1000 --to 1100
     fvmenu.py diff before.bin after.bin   which bytes moved, and to what
-    fvmenu.py COM13 fields                the wizard's settings, by name (docs/WIZARD.md, store map)
-    fvmenu.py COM13 mycall N0CALL [--memo D74] [--entry 1]
+    fvmenu.py COM3 fields                the wizard's settings, by name (docs/WIZARD.md, store map)
+    fvmenu.py COM3 mycall N0CALL [--memo D74] [--entry 1]
                                           Menu 610 My Callsign: write the entry, then select it
 
 WHY THIS EXISTS. Every menu item the radio has is a field in its settings store, and until now there was no CAT
@@ -17,9 +17,9 @@ path to that store in either direction (docs/MENU.md section 3 says so in as man
 that path, so a host can read a setting, change it, and - the part that matters most - *find* one it does not
 know the address of:
 
-    fvmenu.py COM13 dump before.bin         # with the radio sitting in the menu
+    fvmenu.py COM3 dump before.bin         # with the radio sitting in the menu
     ... change exactly one item on the radio ...
-    fvmenu.py COM13 dump after.bin
+    fvmenu.py COM3 dump after.bin
     fvmenu.py diff before.bin after.bin     # the offsets that moved are that item
 
 which is the same differential `tests/emu/b_cwpitch_store.py` ran in the emulator to find Menu 170 at 0x01024,
@@ -365,7 +365,7 @@ def main():
     sub = ap.add_subparsers(dest="cmd", required=True)
 
     def radio_arg(q):
-        q.add_argument("port", help="COM13, or host:port of a tools/catbridge.py")
+        q.add_argument("port", help="COM3, or host:port of a tools/catbridge.py")
 
     g = sub.add_parser("get"); radio_arg(g)
     g.add_argument("offset", type=lambda s: int(s, 16))

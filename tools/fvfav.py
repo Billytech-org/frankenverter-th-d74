@@ -1,15 +1,15 @@
 #!/usr/bin/env python3
 """fvfav.py - the destination picker's FAVOURITES, over USB (or in a Menu 800 file).
 
-    fvfav.py COM13 list                                   what the radio holds, slot by slot
-    fvfav.py COM13 add DMR 3101 --label Alabama           append (up to 8); --at N to insert at slot N
-    fvfav.py COM13 add YSF 3 --label "Home room"          YSF: the DG-ID
-    fvfav.py COM13 add M17 M17-ALL                        M17: the destination name (8 characters at most)
-    fvfav.py COM13 remove 2                               slot 2 (1-based, as `list` prints it)
-    fvfav.py COM13 clear                                  no favourites
+    fvfav.py COM3 list                                   what the radio holds, slot by slot
+    fvfav.py COM3 add DMR 3101 --label Alabama           append (up to 8); --at N to insert at slot N
+    fvfav.py COM3 add YSF 3 --label "Home room"          YSF: the DG-ID
+    fvfav.py COM3 add M17 M17-ALL                        M17: the destination name (8 characters at most)
+    fvfav.py COM3 remove 2                               slot 2 (1-based, as `list` prints it)
+    fvfav.py COM3 clear                                  no favourites
     fvfav.py saved.d74 add P25 10200 --label NA           the same, in a Menu 800 file (load it with Menu 810)
 
-COM13 may also be host:port of a tools/catbridge.py or of the emulator's CAT socket (tests/emu/b_destfav.py).
+COM3 may also be host:port of a tools/catbridge.py or of the emulator's CAT socket (tests/emu/b_destfav.py).
 
 The favourites appear on the radio at the top of F + [*MHz]'s destinations, under the six mode rows, each with a
 star ("*DMR Alabama"); one press sets the mode and the destination exactly as a built-in row does. The list
@@ -252,7 +252,7 @@ def apply(store, favs):
 
 def main(argv=None):
     ap = argparse.ArgumentParser(description=__doc__.split("\n")[0])
-    ap.add_argument("port", help="COM13, host:port, or a Menu 800 file ending in .d74")
+    ap.add_argument("port", help="COM3, host:port, or a Menu 800 file ending in .d74")
     sub = ap.add_subparsers(dest="cmd", required=True)
     sub.add_parser("list")
     p = sub.add_parser("add")

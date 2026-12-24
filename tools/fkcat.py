@@ -4,15 +4,15 @@
 The radio's CDC endpoint does not drain unless DTR is asserted (TH-D74 log/LESSONS_LEARNED.md), so every port this
 opens sets dtr = True. Baud is ignored; commands and replies end with CR.
 
-    fkcat.py COM13 stat                 the whole of fv_stat, named
-    fkcat.py COM13 stat mod_starve ...  only these fields
-    fkcat.py COM13 watch 0.5 vframes in24_lost   poll named fields until interrupted
-    fkcat.py COM13 dbg 0                16 samples of fv_dbg from chunk 0
-    fkcat.py COM13 tap cw.wav 800       all of fv_dbg as a WAV, with a keying trace (a -DFV_CWTAP=1 module)
-    fkcat.py COM13 cw                   watch the CW decoder (windows, lost, margin, text)
-    fkcat.py COM13 cwline                what the CW line on the SCREEN is doing, and why if nothing
-    fkcat.py COM13 cat MD 0             any stock command: "MD 0" -> MD 0,1
-    fkcat.py COM13 tx 3.0               key up for 3 s through the gate, with keepalives
+    fkcat.py COM3 stat                 the whole of fv_stat, named
+    fkcat.py COM3 stat mod_starve ...  only these fields
+    fkcat.py COM3 watch 0.5 vframes in24_lost   poll named fields until interrupted
+    fkcat.py COM3 dbg 0                16 samples of fv_dbg from chunk 0
+    fkcat.py COM3 tap cw.wav 800       all of fv_dbg as a WAV, with a keying trace (a -DFV_CWTAP=1 module)
+    fkcat.py COM3 cw                   watch the CW decoder (windows, lost, margin, text)
+    fkcat.py COM3 cwline                what the CW line on the SCREEN is doing, and why if nothing
+    fkcat.py COM3 cat MD 0             any stock command: "MD 0" -> MD 0,1
+    fkcat.py COM3 tx 3.0               key up for 3 s through the gate, with keepalives
 
 `tx` arms (FK A), keys (FK T), sends FK K every 0.5 s and releases (FK R). The radio refuses an unarmed FK T, and
 its own 5 ms tick unkeys at the 10 s ceiling or after 2 s of silence from us whatever this script does - including
@@ -532,7 +532,7 @@ def main():
         if not hello.startswith("FK "):
             # Separate "no radio" from "no Frank": a stock command needs no patch, so if ID answers and FK does
             # not, the image is the suspect; if neither answers, the radio is off or the port is held. Note the
-            # USB bridge keeps COM13 enumerated when the radio is powered down, so the port existing proves
+            # USB bridge keeps the COM port enumerated when the radio is powered down, so the port existing proves
             # nothing (Auto Power Off looks exactly like a crash from here).
             ident = r.ask("ID", tries=2)
             if ident.startswith("ID "):
@@ -540,7 +540,7 @@ def main():
                       "without the Frank Mode CAT row." % (hello, ident), file=sys.stderr)
             else:
                 print("Neither FK nor ID answered (%r / %r) - the radio is powered off, or something else holds "
-                      "the port. COM13 stays enumerated while the radio is off." % (hello, ident), file=sys.stderr)
+                      "the port. The COM port stays enumerated while the radio is off." % (hello, ident), file=sys.stderr)
             if cmd != "cat":
                 return 1
         else:

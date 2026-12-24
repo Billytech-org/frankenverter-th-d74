@@ -1,8 +1,8 @@
 #!/usr/bin/env python3
 """fvread.py - read the radio's identity and Frank settings over USB, and NOTHING else.
 
-    fvread.py COM13          model, Frank present, Menu 610, DMR / P25 / NXDN ids, timeslot, rx / tx, favourites
-    fvread.py COM13 --json   the same as JSON (what the web page shows, web/py/fvradio.py)
+    fvread.py COM3          model, Frank present, Menu 610, DMR / P25 / NXDN ids, timeslot, rx / tx, favourites
+    fvread.py COM3 --json   the same as JSON (what the web page shows, web/py/fvradio.py)
 
 This is the read path of the install wizard (docs/WIZARD.md, milestone W2). The web page runs this very file under
 Pyodide with a WebSerial transport; the host runs it with pyserial. It decodes with fvmenu.py's named fields,
@@ -208,7 +208,7 @@ def describe(d):
 
 def main():
     ap = argparse.ArgumentParser(description=__doc__.split("\n")[0])
-    ap.add_argument("port", help="COM13, or host:port of a tools/catbridge.py")
+    ap.add_argument("port", help="COM3, or host:port of a tools/catbridge.py")
     ap.add_argument("--json", action="store_true")
     a = ap.parse_args()
     import fkcat
