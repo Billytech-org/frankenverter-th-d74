@@ -7,6 +7,33 @@ Prepared 2026-12-20 against the pre-publication audit's must-fix list (M1-M13, r
 now resolved (`docs/LICENSE_DECISIONS.md`, *Owner's decisions, 2026-12-22*); the public home is
 https://github.com/Billytech-org/frankenverter-th-d74.
 
+## Refresh 2026-12-25 (source `b-mode` at `d8ca26e`)
+
+Same method: `git show d8ca26e:<path>`, merged file by file three ways (base `273f4dc`, ours = this tree, theirs =
+`d8ca26e`); 0 conflicts in 11 files, 1 new file. Same exclusions as below (`docs/STATUS.md` / `TODO.md` changed
+upstream and stay out).
+
+* **Added:** the CW receiver power floor (`franken/cw_tone.h` `CW_TONE_FLOOR1`, set in `dsp/hook/fv_hook.c`'s
+  release CW-receiver module), `tests/cwfloor_test.c` (in `make test`, built with and without the floor), docs
+  (MANUAL 11.4, QUICKREF CW section, CW.md status row); `dsp/hook/build.sh` without build paths (`--symdebug:none`,
+  link from `/`, fails on a leftover path; `docs/LESSONS.md`, `docs/STATE.md`); `tests/emu/bemu.py` `BEMU_EXTRA`;
+  `docs/CLEANROOM.md` owner decision 2026-12-25 (IC-705 projects).
+* **Scrubbed in the new material:** a development-workspace path (`docs/CLEANROOM.md`), the path of the earlier
+  public build and a branch reference (`docs/LESSONS.md`), the workspace path in `docs/STATE.md` and in
+  `dsp/hook/build.sh`'s comment and leak check (the check now looks for the build directory, `$CGT` and `/home/`;
+  seen to fire on the previous module, 149 hits, and to pass on the new one). SPDX tag added to
+  `tests/cwfloor_test.c`.
+* **Scans:** see `RELEASE_NOTES_2026-12-25.md` and the release handoff: `gitleaks detect --redact
+  --log-opts=--all` and `--no-git`: no leaks; the private-item list over the tree and the new commits: 0 hits.
+  Example identities in the new material: `N0TEST`, `N0CALL`.
+* **`make test` in a fresh clone** (mbelib-neo at the pin): exit 0, Python suite 592 OK / 37 skipped, selftest
+  ALL PASSED, `cwfloor_test` OK (and the no-floor build prints the fault). Browser tests on `web/serve.py`: usbch
+  19/0, channels 19 ok, wizard 102/102, patcher 61 ok, write 41/41.
+* **Payload:** built in a clone at a neutral path. `patch.bin` / `patch.json` byte-identical to the previous
+  payload's. `fv_hook.out`: `.text` +32 bytes; `.far`, `.fvstack`, `.const`, `.switch`, `.fardata` moved up 0x20
+  (same sizes; `.const` / `.switch` / `.fardata` contents and four stubs differ, as code addresses moved); `.fvstat`, `.fvpub`, the type-2 / type-4 words and `.fvrwstub` identical. A control build without
+  the floor is identical to the previous module in all 21 loadable sections. No build path in the module.
+
 ## Refresh 2026-12-24, third (source `b-mode` at `96fe633`, plus the docs commit `273f4dc`)
 
 Same method: `git show 96fe633:<path>`, merged file by file three ways (base `a5b533d`, ours = this tree, theirs =
