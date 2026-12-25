@@ -71,6 +71,13 @@ $(B)/cwtone_test: tests/cwtone_test.c franken/cw_tone.h src/fv_morse.h
 	@mkdir -p $(B)
 	$(CC) $(CFLAGS) $< -o $@ -lm
 
+# the CW power floor (CW_TONE_FLOOR1, the D74 and D75 modules; TH-D75 night D17): built with it (must decode) and without
+# (prints the fault)
+$(B)/cwfloor_test: tests/cwfloor_test.c franken/cw_tone.h src/fv_cwrx.h src/fv_morse.h
+	@mkdir -p $(B)
+	$(CC) $(CFLAGS) -DCW_TONE_FLOOR1 $< -o $@ -lm
+	$(CC) $(CFLAGS) $< -o $@0 -lm
+
 $(B)/cwtx_test: tests/cwtx_test.c franken/cw_key.h franken/cw_tone.h src/fv_cwtx.h src/fv_cwrx.h src/fv_morse.h
 	@mkdir -p $(B)
 	$(CC) $(CFLAGS) $< -o $@ -lm
@@ -157,7 +164,7 @@ $(B)/nxdn_dump: tests/nxdn_dump.c franken/dv_tx.h franken/dv_nxdn.h franken/dv_f
 	@mkdir -p $(B)
 	$(CC) $(CFLAGS) -Ifranken $< -lm -o $@
 
-test: $(B)/fv_host $(B)/callok_test $(B)/route_test $(B)/pick_test $(B)/txgate_test $(B)/pocsag_test $(B)/cid_test $(B)/cw_test $(B)/cwtone_test $(B)/cwtx_test $(B)/cwpub_test $(B)/cwarm_test $(B)/cwline_test $(B)/flag_test $(B)/cs_test $(B)/fav_test $(B)/wiresx_test $(B)/wxeng_test $(B)/wxarm_test $(B)/trim_test $(B)/sdline_test $(B)/sdpost_test $(B)/txframes_test $(B)/txrel_test $(B)/e5_test $(B)/nxdn_dump cross-check
+test: $(B)/fv_host $(B)/callok_test $(B)/route_test $(B)/pick_test $(B)/txgate_test $(B)/pocsag_test $(B)/cid_test $(B)/cw_test $(B)/cwtone_test $(B)/cwfloor_test $(B)/cwtx_test $(B)/cwpub_test $(B)/cwarm_test $(B)/cwline_test $(B)/flag_test $(B)/cs_test $(B)/fav_test $(B)/wiresx_test $(B)/wxeng_test $(B)/wxarm_test $(B)/trim_test $(B)/sdline_test $(B)/sdpost_test $(B)/txframes_test $(B)/txrel_test $(B)/e5_test $(B)/nxdn_dump cross-check
 	$(B)/callok_test
 	$(B)/route_test
 	$(B)/pick_test
@@ -166,6 +173,8 @@ test: $(B)/fv_host $(B)/callok_test $(B)/route_test $(B)/pick_test $(B)/txgate_t
 	$(B)/cid_test
 	$(B)/cw_test
 	$(B)/cwtone_test
+	$(B)/cwfloor_test
+	$(B)/cwfloor_test0
 	$(B)/cwpub_test
 	$(B)/cwarm_test
 	$(B)/cwline_test
@@ -267,5 +276,5 @@ build/emu/flash.bcat.bin: build/emu/flash.b.bin
 emu-flash: build/emu/flash.b.bin build/emu/flash.brx.bin build/emu/flash.armonly.bin build/emu/flash.bcat.bin
 
 clean:
-	rm -f $(B)/*.o $(B)/callok_test $(B)/fv_host $(B)/fv_ysfnet $(B)/fv_dvnet $(B)/mkperm $(B)/route_test $(B)/pick_test $(B)/txgate_test $(B)/pocsag_test $(B)/cid_test $(B)/cw_test $(B)/cwtone_test $(B)/cwtx_test $(B)/cwpub_test $(B)/cwarm_test $(B)/cwline_test $(B)/flag_test $(B)/cs_test $(B)/cs_test_real $(B)/fav_test $(B)/wiresx_test $(B)/wxeng_test $(B)/wxarm_test $(B)/trim_test $(B)/sdline_test $(B)/sdpost_test $(B)/txframes_test $(B)/txrel_test $(B)/e5_test
+	rm -f $(B)/*.o $(B)/callok_test $(B)/fv_host $(B)/fv_ysfnet $(B)/fv_dvnet $(B)/mkperm $(B)/route_test $(B)/pick_test $(B)/txgate_test $(B)/pocsag_test $(B)/cid_test $(B)/cw_test $(B)/cwtone_test $(B)/cwfloor_test $(B)/cwfloor_test0 $(B)/cwtx_test $(B)/cwpub_test $(B)/cwarm_test $(B)/cwline_test $(B)/flag_test $(B)/cs_test $(B)/cs_test_real $(B)/fav_test $(B)/wiresx_test $(B)/wxeng_test $(B)/wxarm_test $(B)/trim_test $(B)/sdline_test $(B)/sdpost_test $(B)/txframes_test $(B)/txrel_test $(B)/e5_test
 .PHONY: all test clean arm-patch web-payload cross-check emu-dsp emu-flash cs-real

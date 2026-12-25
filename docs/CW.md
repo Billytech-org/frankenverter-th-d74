@@ -754,6 +754,7 @@ mounted card and Menu 180 On — so "why is nothing in my log" is one question w
 | §3 the split, and its three corrections | **measured** — every number above came from a compiler or a test |
 | `src/fv_morse.h` the Morse layer | **built, 513 checks** (`tests/cw_test.c`) |
 | `franken/cw_tone.h` the DSP detector | **built, 229 checks** end to end (`tests/cwtone_test.c`) |
+| power floor 1.0 (`CW_TONE_FLOOR1`, 2026-12-25) | **built**, `tests/cwfloor_test.c`: a -1 DC in key-up gaps no longer reads as key-down (MANUAL §11.4) |
 | `src/fv_cwrx.h` the ARM decision stage | **built**, same test |
 | `tools/cwcoef.py` the coefficient table | **built, 2 checks** (`tests/test_cwcoef.py`) |
 | `franken/cw_key.h` the DSP keyer | **built, 26 checks** round trip (`tests/cwtx_test.c`) |

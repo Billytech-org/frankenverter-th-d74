@@ -178,6 +178,9 @@ tone is absent, so a mark that never ends holds the slice below its own level fo
 after **2 s** and counts it in `stuck`; builds before 2026-12-16 stay latched until a power cycle. Squelch up,
 or less volume, either way.
 
+**Garbled on a dead-quiet channel** (`E E E E` for a clear call): the rounding fault, fixed 2026-12-25 by a
+power floor of 1.0 in the detector (MANUAL §11.4). Builds up to `MEMCH_SPLASH` have it.
+
 **FM cannot work** (~84 blocks/s of 2,000 on that path). **On screen:** 11 chars at the right of the band's
 indicator line — the TNC's strip, so APRS/KISS on (`F`+`[5]`) takes it back until switched off. Transmit
 **[source]**: 5–40 WPM, MCW on FM or carrier shift, per-element keying impossible (carrier 100 ms, dit 60 ms) —

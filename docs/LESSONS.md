@@ -4089,3 +4089,24 @@ radio between steps 4 and 5; the guide says so.
 
 **How to apply.** When a gate changes image variant, re-check every emulator note that was measured on the other one.
 Judge a save by its file, not by the dialog.
+
+## The DSP module carried its build directory (2026-12-24, fixed in `dsp/hook/build.sh`)
+
+The public `fv_hook.out` held the path of the directory it was built in 205 times: cl6x's default is full DWARF
+(`--symdebug:dwarf`), and every compile unit records its directory and the compiler's include path. Release 3 got
+round it by building from `/tmp` with an `/opt/ti` symlink, which only moves the problem to the next release. The
+permanent fix has two parts, because the first is not enough:
+
+* **`--symdebug:none`** on both compiles and the assembler. 141 copies of the build path went, but one stayed.
+* **The linker writes a DWARF unit of its own** (`__TI_internal`, comp_dir = the directory it runs in), even when
+  no input object has debug info. `build.sh` now links from `/` with absolute paths in. After that the module holds
+  only TI's own `/scratch/build_jenkins/...` paths from `rts6740_elf.lib`.
+
+The loader never needed any of it: `tools/fvseg.py` (and `web/py/fvweb.py`, which uses it) take only the
+SHF_ALLOC sections. All 21 of them are byte-identical with and without the change (name, address, type, flags,
+sha256 of contents); the file shrinks 666,664 -> 404,524 B, so its sha256 changes, the segment does not.
+`build.sh` now fails if any build-directory, compiler-directory or `/home/` string is left in the module; that check was
+seen to fire on the old module before it was trusted.
+
+**How to apply.** Compare an ELF by its loadable sections, never by its file hash. "No debug info" has to be
+checked on the linked output, not on the objects: the linker adds its own.

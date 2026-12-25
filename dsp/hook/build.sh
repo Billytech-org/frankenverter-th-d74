@@ -28,11 +28,23 @@ if [ "${FVCWRX:-0}" = 1 ]; then CW="-DFV_CW=1"; B=build/hook-cw; fi
 NOA=""; if [ "${FV_NO_AMBE2:-0}" = 1 ] || [ ! -f franken/vox_ambe2.h ]; then NOA="-DFV_NO_AMBE2=1"; fi
 if [ "${FVCW:-0}" = 1 ] && [ "${FVCWRX:-0}" = 1 ]; then echo "FVCW and FVCWRX are different builds; pick one"; exit 1; fi
 mkdir -p $B
-OPT="-mv6740 --abi=eabi --c99 --mem_model:data=far --preinclude=dsp/ti_compat.h -O3 --opt_for_speed=5 --fp_mode=relaxed -q --include_path=$CGT/include --diag_suppress=179,552,1311,238,191 $CW $NOA"
+# --symdebug:none: no DWARF. With it (cl6x's default) every object recorded the directory it was built in and the
+# compiler's include path, ~140 copies of the build directory in the shipped module (docs/LESSONS.md 2026-12-24). The
+# loader (tools/fvseg.py, web/py/fvweb.py) takes only the SHF_ALLOC sections, and those are byte-identical with
+# and without it; the symbol table and the .map stay. TI's own rts6740 objects still carry their build paths.
+DBG="--symdebug:none"
+OPT="$DBG -mv6740 --abi=eabi --c99 --mem_model:data=far --preinclude=dsp/ti_compat.h -O3 --opt_for_speed=5 --fp_mode=relaxed -q --include_path=$CGT/include --diag_suppress=179,552,1311,238,191 $CW $NOA"
 for f in dsp/hook/fv_hook.c src/fv_voc_own.c; do $CGT/bin/cl6x $OPT -fr=$B -fs=$B -c $f; done
-$CGT/bin/cl6x -mv6740 --abi=eabi --no_compress -q -fr=$B -c dsp/hook/fv_entry.asm
-$CGT/bin/cl6x -mv6740 --abi=eabi -q -z --ram_model -e fv_entry -i$CGT/lib -o $B/fv_hook.out -m $B/fv_hook.map \
-    dsp/hook/lnk_hook.cmd $B/fv_entry.obj $B/fv_hook.obj $B/fv_voc_own.obj -l rts6740_elf.lib
+$CGT/bin/cl6x $DBG -mv6740 --abi=eabi --no_compress -q -fr=$B -c dsp/hook/fv_entry.asm
+# The linker writes one DWARF unit of its own (__TI_internal) whose comp_dir is the directory it runs in, even with
+# every object built --symdebug:none: link from / (absolute paths in) so that directory says nothing.
+R=$(pwd)
+(cd / && $CGT/bin/cl6x -mv6740 --abi=eabi -q -z --ram_model -e fv_entry -i$CGT/lib -o $R/$B/fv_hook.out -m $R/$B/fv_hook.map \
+    $R/dsp/hook/lnk_hook.cmd $R/$B/fv_entry.obj $R/$B/fv_hook.obj $R/$B/fv_voc_own.obj -l rts6740_elf.lib)
+# ... and prove it: no build path in the shipped module. TI's own rts6740 objects keep theirs (/scratch/build_jenkins/...).
+if strings -a $B/fv_hook.out | grep -v "^/scratch/build_jenkins/" | grep -q "$R\|$CGT\|/home/"; then
+  echo "fv_hook.out carries a build path:"; strings -a $B/fv_hook.out | grep -v "^/scratch/build_jenkins/" | grep "$R\|$CGT\|/home/" | sort | uniq -c; exit 1
+fi
 $CGT/bin/dis6x $B/fv_hook.out > $B/fv_hook.dis
 # fv_stat must stay at the address the ARM's FK CAT command reads (arm/patch/fv_cat.c FV_STAT_ADDR). It used to
 # live in .fardata and moved with every build; lnk_hook.cmd's FVSTAT region pins it, and this proves it.

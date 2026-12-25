@@ -89,6 +89,9 @@ class Radio:
         # Extra QEMU arguments, for device properties that are set at realize and cannot be qom-set later -
         # thd74-dsp.audio-in-slot is the one this was added for (slot 1 is band B's detector, slot 0 band A's).
         self.extra = list(extra or [])
+        # BEMU_EXTRA: more QEMU arguments for every run, e.g. "-icount shift=2,sleep=on" on a loaded host (the TH-D75
+        # night run's A2: host stalls burst the sub-MPU's 1 ms timers and the firmware resets itself).
+        self.extra += os.environ.get("BEMU_EXTRA", "").split()
         if gdb not in (None, 1275):
             raise SystemExit("bemu: gdb only on port 1275 (shared host)")
         self.gdb, self.reboot = gdb, reboot

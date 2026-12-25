@@ -68,3 +68,11 @@ that happens by reading.
 
 Note that no such module is needed for the vocoder: nothing we flash links third-party code at all. See
 `docs/PUBLIC.md`.
+
+## Owner decision 2026-12-25: IC-705 open-firmware projects may be read
+
+The owner allowed reading three IC-705 open-firmware projects: **va3bpf Open705
+(MIT)**, **bwattendorf ShackBox (MIT, a fork of Open705)** and **sq6emm open705 (GPL-3.0)**. MIT code may be adapted
+with attribution (THIRD_PARTY / NOTICE in the same commit, source named). GPL-3.0 code is read-only for ideas: no code
+from it may be copied or translated into FrankenVerter. The ban on **OpenD74** and any other third-party TH-D74 / TH-D75
+firmware project stands unchanged.

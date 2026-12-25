@@ -958,6 +958,21 @@ and latches again. That is the first thing most people would try and it makes th
 **What does work, whichever build you have:** close the squelch, or turn the volume down. The latch is the
 firmware's fault for not recovering; the unending tone that triggers it is an open squelch's.
 
+## 11.4 Quiet gaps read as key-down: the power floor **[source]**
+
+**Fixed 2026-12-25, in builds after `TH-D74_V111_FRANK_B_MEMCH_SPLASH.exe`.** The decoder sets its key-down
+threshold halfway between the background level (tracked while no tone is present) and the tone's peak. With
+the squelch open on a very quiet channel, the audio between dots and dashes is near digital silence: some 4 ms
+windows come out exactly 0 and others a steady -1 left over by rounding. That -1 has a small but real tone power
+(about 0.37), so the background swung between "nothing" and "a weak tone", the threshold landed too low, and
+every -1 gap was read as key-down. The line showed `E E E E` or `MM M T` in place of the call.
+
+The DSP now treats any window power below 1.0 as exactly 1.0. Below that it is rounding, not signal. Silence
+and the rounding offset report the same level, the threshold settles in the right place, and the call decodes.
+Real band noise is far above 1.0, so a normal signal decodes exactly as before. Found on the TH-D75 emulator;
+proven without the emulator by `tests/cwfloor_test.c` (in `make test`): `CQ DE N0TEST` with the floor, `MM M T`
+without it.
+
 <div class="pagebreak"></div>
 
 # 12. The contact log **[radio]**

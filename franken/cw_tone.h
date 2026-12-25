@@ -100,6 +100,16 @@ static inline void cw_tone_block(struct cw_tone *t, const int32_t *x, int n, int
             float re = 0.5f * (b1 - t->k[4] * b2) - 0.25f * ((a1 - t->k[1] * a2) + (c1 - t->k[7] * c2));
             float im = 0.5f * (t->k[5] * b2)      - 0.25f * ((t->k[2] * a2)     + (t->k[8] * c2));
             float p = re * re + im * im;
+            /* A FLOOR OF ONE: below 1.0 (a 1-LSB tone) the power is quantisation, not signal. Without the
+             * clamp, digital silence publishes 0 while a speaker word that is a few LSBs of 32 below zero
+             * becomes -1 after the shift, a DC whose power (0.37) publishes 16,061: the ARM floor then
+             * averages 0 and 16,061, the slice sits near 10,000, and every -1 gap reads as key-down (TH-D75
+             * night D17, band B CW in the emulator: "E E E E" instead of the call). Real band noise is far
+             * above 1.0, so on the air nothing changes. Opt-in (CW_TONE_FLOOR1): fv_hook.c sets it for the
+             * D74 and D75 modules (owner 2026-12-25); host tests that leave it out keep the old behaviour. */
+#ifdef CW_TONE_FLOOR1
+            if (p < 1.0f) p = 1.0f;
+#endif
             union { float f; uint32_t u; } cast;
             cast.f = p;
             t->ring[t->seq % CW_TONE_RING] = (uint16_t)(cast.u >> 16);

@@ -113,6 +113,9 @@ Also eliminated by measurement, so do not re-run these: per-mode deviation (`DMR
   hotspot is being bent to meet a radio that is genuinely off, and the real repair is a service-mode
   `Balance Tcxo` (service manual §4.4, item 001). That remains the owner's call.
 * Owner's real identity stays out of published chapters; tests and chapters use `N0CALL`/`3112345`.
+* **The DSP module carries no build path** (2026-12-24): `dsp/hook/build.sh` compiles `--symdebug:none`, links from `/`
+  and fails on any build-directory / compiler-directory / `/home/` string left in `fv_hook.out`; loadable sections unchanged. A release no longer
+  needs the `/tmp` + `/opt/ti` workaround (`docs/LESSONS.md` 2026-12-24).
 
 ## Flashed and verified (2026-12-14 evening)
 

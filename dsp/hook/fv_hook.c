@@ -144,6 +144,7 @@ static void fv__wx_rx(const float *s, const uint8_t *f4);
  * CW_TONE_NO_TRIG keeps cw__cosf out (864 bytes); the coefficients come from a table on the ARM side
  * (tools/cwcoef.py). fv_morse.h and fv_cwrx.h are deliberately NOT included here. */
 #define CW_TONE_NO_TRIG 1
+#define CW_TONE_FLOOR1 1    /* power floor of 1.0 in cw_tone.h: a -1 DC in key-up gaps read as key-down (TH-D75 night D17); owner 2026-12-25: D74 too */
 #include "../../franken/cw_tone.h"
 #endif
 
