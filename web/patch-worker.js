@@ -14,9 +14,11 @@ const TOOLS = PAYLOAD + "/tools";
 const WORK = "/fv/work";
 
 // Every file this page will ever fetch. Listed here so the set is auditable at a glance: five tool
-// scripts, three payload files, one orchestration script. No firmware, no telemetry, no CDN.
+// scripts, the payload files (the standard ARM patch, the same with Sky Command, the DSP module, the build record),
+// one orchestration script. No firmware, no telemetry, no CDN.
 const TOOL_FILES = ["fvupdater.py", "fvseg.py", "armpatch.py", "armfw.py", "fvlogo.py"];   // fvupdater imports fvlogo (--img)
-const PAYLOAD_FILES = ["patch.json", "patch.bin", "fv_hook.out", "BUILD.json"];
+const PAYLOAD_FILES = ["patch.json", "patch.bin", "fv_hook.out", "BUILD.json",
+  "sky/patch.json", "sky/patch.bin"];
 
 let py = null;
 let fvweb = null;
@@ -38,6 +40,7 @@ async function boot() {
   say("stage", { text: "loading CPython (Pyodide, about 13 MB; cached after the first time)" });
   py = await loadPyodide({ indexURL: "./vendor/pyodide/", stdout: () => {}, stderr: () => {} });
   py.FS.mkdirTree(TOOLS);
+  py.FS.mkdirTree(PAYLOAD + "/sky");
   py.FS.mkdirTree(WORK);
 
   say("stage", { text: "loading the patch tools and the payload" });
@@ -55,12 +58,12 @@ async function boot() {
   say("ready", { info });
 }
 
-async function patch(buf, rxOnly, waivers) {
+async function patch(buf, rxOnly, waivers, sky) {
   const bytes = new Uint8Array(buf);
   const progress = (line) => say("stage", { text: String(line), log: true });
   let res;
   try {
-    res = JSON.parse(fvweb.js_patch(bytes, rxOnly, progress, waivers));
+    res = JSON.parse(fvweb.js_patch(bytes, rxOnly, progress, waivers, sky));
   } catch (e) {
     // A Python-level crash rather than a refusal: say so plainly instead of pretending it was a refusal.
     say("crash", { message: String(e && e.message ? e.message : e) });
@@ -82,7 +85,7 @@ self.onmessage = async (ev) => {
   const m = ev.data;
   try {
     if (m.cmd === "boot") await boot();
-    else if (m.cmd === "patch") await patch(m.buf, !!m.rxOnly, m.waivers || []);
+    else if (m.cmd === "patch") await patch(m.buf, !!m.rxOnly, m.waivers || [], !!m.sky);
   } catch (e) {
     say("crash", { message: String(e && e.stack ? e.stack : e) });
   }

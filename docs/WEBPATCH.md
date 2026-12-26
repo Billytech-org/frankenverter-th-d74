@@ -113,6 +113,13 @@ actual attorney's time on the three texts is money well spent.
 * **Reproducible.** Publish the payload's SHA-256 and let the user verify the patched output against a published
   hash for their stock input. That is what makes "wholly our own code" checkable rather than asserted.
 
+## Two variants (2026-12-26)
+
+`payload/patch.*` is the standard ARM patch; `payload/sky/patch.*` is the same sources built with `FV_SKYCMD=1` (Sky Command,
+Menus 657-659). The DSP module is shared. The box in step 3c (`#sky`, off by default, excludes *Receive only*) picks the manifest in
+`fvweb.patch(sky=True)`; every check of the tools runs on the chosen one. `make web-payload` builds both, `webrecord.py` refuses a
+standard patch that carries Sky Command or a Sky patch that does not, and `BUILD.json` hashes all five files.
+
 ## Build order
 
 1. Get `fvupdater.py` + `fvseg.py` + `armpatch.py` running under Pyodide headlessly, patching a known stock input to

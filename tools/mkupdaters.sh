@@ -28,7 +28,7 @@
 # updater's own IMAGE DATA is exactly that segment. Without --splash the IMAGE DATA stays Kenwood's, which is
 # also how a splash is taken off again: any updater built without it restores the stock picture.
 set -eu
-RX=0; CWTAP=0; CWRX=0; SPLASH=; NOCS=0
+RX=0; CWTAP=0; CWRX=0; SPLASH=; NOCS=0; SKY=0
 while [ $# -gt 0 ]; do
   a="$1"; shift
   case "$a" in
@@ -44,13 +44,15 @@ while [ $# -gt 0 ]; do
     # feature, not the measurement, and it is a DIFFERENT build from --cwtap: one records the stream and the
     # other decodes it, and only one of them fits in FVDDR at a time.
     --cwrx) CWRX=1 ;;
+    # --sky: the ARM patch with Sky Command (FV_SKYCMD=1, Menus 657-659, docs/SKYCOMMAND_MANUAL.md); own file name.
+    --sky) SKY=1 ;;
     # --no-callsigns: build with EMPTY call sign tables (DMR/P25 and NXDN; every caller shows a number) instead of
     # stopping when your own RadioID downloads are missing (docs/CALLERID.md 6.1 / 6.2).
     --no-callsigns) NOCS=1 ;;
     --splash)
       [ $# -gt 0 ] && [ -n "$1" ] || { echo "--splash needs a PNG"; exit 2; }
       SPLASH="$1"; shift ;;
-    *) echo "usage: mkupdaters.sh [--rx] [--cwtap] [--cwrx] [--no-callsigns] [--splash PNG]"; exit 2 ;;
+    *) echo "usage: mkupdaters.sh [--rx] [--cwtap] [--cwrx] [--sky] [--no-callsigns] [--splash PNG]"; exit 2 ;;
   esac
 done
 if [ "$CWTAP" = 1 ] && [ "$CWRX" = 1 ]; then echo "--cwtap and --cwrx are different builds; pick one"; exit 2; fi
@@ -124,6 +126,7 @@ else
   echo "  an image with empty call-sign tables. See README."
   exit 1
 fi
+if [ "$SKY" = 1 ]; then export FV_SKYCMD=1; else unset FV_SKYCMD; fi
 make arm-patch FLASH="$STOCK_FLASH"
 python3 tools/armpatch.py "$STOCK_FLASH" build/arm/patch/patch.json build/arm/flash.b.radio.bin
 python3 - <<'E'
@@ -132,6 +135,7 @@ fl = open('build/arm/flash.b.radio.bin', 'rb').read()
 open('build/arm/fw.b.bin', 'wb').write(armfw.segment_from_flash(fl))
 E
 NAME=FRANK_B; [ "$CWTAP" = 1 ] && NAME=FRANK_B_CWTAP; [ "$CWRX" = 1 ] && NAME=FRANK_B_CWRX
+[ "$SKY" = 1 ] && NAME=${NAME}_SKY
 python3 tools/fvupdater.py --fw build/arm/fw.b.bin --manifest build/arm/patch/patch.json ${IMG[@]+"${IMG[@]}"} \
     "$UPDATER" build/radio/seg2.b.bin "build/radio/TH-D74_V111_$NAME.exe"
 if [ "$RX" = 1 ]; then
@@ -161,7 +165,7 @@ FVEXT="build/radio/ext_$NAME" FVSPLASH="$SPLASH" python3 - <<'E'
 import os, hashlib
 fw = open('build/arm/fw.b.bin', 'rb').read()
 print("tail canary in FIRMWARE:", fw[0x27FF00:0x27FF04] == b"FVT1")
-for x in ("FRANK_B", "FRANK_B_CWTAP", "FRANK_B_CWRX", "FRANK_B_RX"):
+for x in ("FRANK_B", "FRANK_B_CWTAP", "FRANK_B_CWRX", "FRANK_B_SKY", "FRANK_B_CWRX_SKY", "FRANK_B_RX"):
     p = f"build/radio/TH-D74_V111_{x}.exe"
     if not os.path.exists(p):           # --rx not given: the receive-only updater was not built
         continue

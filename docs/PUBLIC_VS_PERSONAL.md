@@ -22,6 +22,7 @@ nobody else may receive it.
 | Country flag, NXDN | **Only with your own RadioID NXDN list** | An NXDN id carries no country. Your list supplies it. If the list gives a call sign without a country, Frank uses the call sign's prefix. |
 | Favourites and talkgroups | **Yes** | |
 | Wires-X | **Yes** | |
+| Sky Command (work an HF station) | **Only if you tick it** | Experimental: seen working in the emulator, not on a real radio yet. Menus 657-659; see the Sky Command supplement (`docs/SKYCOMMAND_MANUAL.md`). |
 | Boot picture | **Kenwood's stock picture** | The page patches the firmware and leaves the picture alone. For your own picture, build from source with `tools/mkupdaters.sh --splash`. |
 | TH-D74 emulator | **Not in this download** | The emulator is a separate project with its own download, not yet published. You bring your own Kenwood updater for it too. |
 | Writing settings to the radio over USB (wizard step 6) | **Chrome or Edge only** | The page talks to the radio through WebSerial, and Firefox and Safari lack it. In those browsers the page makes a settings file you load with Menu 810. |

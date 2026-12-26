@@ -167,8 +167,9 @@ def _write(path, data):
     return path
 
 
-def patch(exe_bytes, rx_only=False, progress=None, waiver_log=None):
-    """The whole chain. Returns {"ok": True, "exe": bytes, "sha256": ..., "log": ...} or raises Refused."""
+def patch(exe_bytes, rx_only=False, progress=None, waiver_log=None, sky=False):
+    """The whole chain. `sky` takes the ARM patch with Sky Command (payload/sky/) instead of the standard one; the DSP
+    module and every check are the same. Returns {"ok": True, "exe": bytes, "sha256": ..., "log": ...} or raises Refused."""
     say = progress or (lambda *_: None)
     fvupdater, fvseg, armpatch = _tool("fvupdater"), _tool("fvseg"), _tool("armpatch")
     log = []
@@ -182,12 +183,17 @@ def patch(exe_bytes, rx_only=False, progress=None, waiver_log=None):
          f"{len(info['table'])} segments")
     note("input sha256 " + hashlib.sha256(bytes(exe_bytes)).hexdigest())
 
-    manifest = os.path.join(PAYLOAD, "patch.json")
+    if sky and rx_only:
+        raise Refused("options", "Receive only and Sky Command cannot be combined",
+                      "Sky Command works by transmitting commands to your HF station. Untick one of the two.")
+    manifest = os.path.join(PAYLOAD, "sky", "patch.json") if sky else os.path.join(PAYLOAD, "patch.json")
     module = os.path.join(PAYLOAD, "fv_hook.out")
     for p in (manifest, module):
         if not os.path.isfile(p):
             raise Refused("payload", f"the patch payload is incomplete: {p} is missing",
                           "Reload the page. If it keeps happening the payload did not download.")
+
+    note("option: Sky Command " + ("INCLUDED (experimental)" if sky else "not included"))
 
     # 1. the ARM program, from the user's own FIRMWARE segment. This is also the version gate: apply()
     #    refuses a FIRMWARE whose CA/CB or version text are not the manifest's, and says which.
@@ -239,7 +245,7 @@ def patch(exe_bytes, rx_only=False, progress=None, waiver_log=None):
             os.remove(p)
         except OSError:
             pass
-    record = _logfile(log, info, digest, len(data), rx_only, waiver_log)
+    record = _logfile(log, info, digest, len(data), rx_only, waiver_log, sky)
     with open(os.path.join(WORK, "build-record.txt"), "w") as f:
         f.write(record)
     return {"ok": True, "exe": data, "sha256": digest, "version": info["version"],
@@ -247,7 +253,7 @@ def patch(exe_bytes, rx_only=False, progress=None, waiver_log=None):
             "log_path": os.path.join(WORK, "build-record.txt")}
 
 
-def _logfile(log, info, digest, size, rx_only, waiver_log):
+def _logfile(log, info, digest, size, rx_only, waiver_log, sky=False):
     """The text file the user keeps: what was built, from what, and which waivers were accepted."""
     head = [
         "FrankenVerter web patcher - build record",
@@ -268,6 +274,7 @@ def _logfile(log, info, digest, size, rx_only, waiver_log):
         "-" * 72,
         f"stock FIRMWARE version text : {info['version'] or '(none)'}",
         f"mode                        : {'receive only (--rx-only)' if rx_only else 'full (receive and transmit)'}",
+        f"Sky Command                 : {'included (experimental, Menus 657-659)' if sky else 'not included'}",
         f"output size                 : {size} bytes",
         f"output sha256               : {digest}",
         "",
@@ -294,6 +301,13 @@ def js_setup(tools=TOOLS, payload=PAYLOAD, work=WORK):
             sha = hashlib.sha256(f.read()).hexdigest()
     with open(os.path.join(payload, "fv_hook.out"), "rb") as f:
         hook_sha = hashlib.sha256(f.read()).hexdigest()
+    sky = {}
+    sj, sb = os.path.join(payload, "sky", "patch.json"), os.path.join(payload, "sky", "patch.bin")
+    if os.path.isfile(sj) and os.path.isfile(sb):
+        with open(sj) as f:
+            ms = json.load(f)
+        with open(sb, "rb") as f:
+            sky = {"sites": len(ms.get("sites", [])), "patch_bin_sha256": hashlib.sha256(f.read()).hexdigest()}
     rec = {}
     rp = os.path.join(payload, "BUILD.json")
     if os.path.isfile(rp):
@@ -305,17 +319,18 @@ def js_setup(tools=TOOLS, payload=PAYLOAD, work=WORK):
                        "sites": len(m.get("sites", [])),
                        "commit": rec.get("commit", ""), "tree_clean": rec.get("tree_clean"),
                        "ambe2": rec.get("ambe2"), "callsigns": rec.get("callsigns", ""),
+                       "sky": sky or None,
                        "dsp_variant": rec.get("dsp_variant", "")})
 
 
-def js_patch(buf, rx_only=False, progress=None, waivers=None):
+def js_patch(buf, rx_only=False, progress=None, waivers=None, sky=False):
     """Called from the worker. `buf` is a JS Uint8Array; the result is left in the work directory for
     the worker to read with Pyodide's FS, so no large object has to cross the language boundary."""
     data = bytes(buf.to_py()) if hasattr(buf, "to_py") else bytes(buf)
     say = (lambda s: progress(s)) if progress is not None else None
     try:
         r = patch(data, rx_only=bool(rx_only), progress=say,
-                  waiver_log=list(waivers) if waivers else None)
+                  waiver_log=list(waivers) if waivers else None, sky=bool(sky))
     except Refused as e:
         return json.dumps(e.as_dict())
     except MemoryError:
@@ -350,6 +365,7 @@ def main():
                                                      "payload"))
     ap.add_argument("--work", default=None)
     ap.add_argument("--rx-only", action="store_true")
+    ap.add_argument("--sky", action="store_true", help="the ARM patch with Sky Command (payload/sky/)")
     ap.add_argument("--log", help="write the build record here")
     ap.add_argument("stock")
     ap.add_argument("out")
@@ -360,7 +376,7 @@ def main():
         data = f.read()
     try:
         r = patch(data, rx_only=a.rx_only, progress=lambda s: print(f"[{time.strftime('%H:%M:%S')}] {s}"),
-                  waiver_log=["  (CLI run: no waivers were presented)"])
+                  waiver_log=["  (CLI run: no waivers were presented)"], sky=a.sky)
     except Refused as e:
         print(f"REFUSED ({e.stage}): {e.message}")
         if e.hint:

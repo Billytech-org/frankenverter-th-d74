@@ -749,7 +749,12 @@ static inline int fv_tx(struct fv_engine *e, const int16_t *mic, int16_t *mod, i
             /* A hole in the data stream, never silently: PREROLL and TAIL are silent on purpose (carrier up
              * before the first bit, and after the terminator), but once HEADER has gone out and until TERM is
              * done every symbol period must come from the ring. Each one that does not is a gap on the air. */
-            else if (e->tx_state >= FV_TX_HEADER && e->tx_state <= FV_TX_TERM) e->mod_starve++;
+            /* ...except the last silent PREROLL block: fv__tx_next stores FV_TX_HEADER before the first header
+             * frame is built, and a converter call that preempts the idle task inside that build finds the ring
+             * still empty. That block is carrier like every PREROLL block before it, not a hole: it counted as
+             * exactly 12 (one 24-sample block at 24 kHz) on P25 key-ups (found on the TH-D75 emulator). */
+            else if (e->tx_state >= FV_TX_HEADER && e->tx_state <= FV_TX_TERM
+                     && (e->tx_state != FV_TX_HEADER || e->tx_rep)) e->mod_starve++;
             fv_interp(&e->mod_int, x, e->mod_y); e->mod_ph = 0;
         }
         if (mod) mod[i] = fv_sat16(e->mod_y[e->mod_ph]);

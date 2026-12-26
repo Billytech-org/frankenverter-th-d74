@@ -202,6 +202,8 @@ B in CW.** No TX line of ours: the radio writes one and Frank **corrects** it (m
 `mkupdaters.sh --cwrx --splash splash.png` (240 × 180, 256-colour PNG, ≤ 31,744 B, no `#FF00FF`) → **`IMAGE-OK`**.
 **Way back:** flash any updater built without `--splash`: Kenwood's splash returns. `docs/BOOTLOGO.md` §7.
 
+**Sky Command** (only in updaters patched with that option, experimental): Menus 657–659 → its own quick reference.
+
 ## Reference numbers
 
 ARM patch **~446 KB of 1,122,048 (~40 %, mostly the call-sign table)** · DSP **1,081 B free** in FVDDR (image WX;

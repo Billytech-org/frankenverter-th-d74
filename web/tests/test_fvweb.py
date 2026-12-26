@@ -49,7 +49,7 @@ _cache = {}
 def fixture(work, *flags):
     key = flags
     if key not in _cache:
-        name = ("good" if not flags else "-".join(flags).replace("--", ""))
+        name = ("good" if not flags else "-".join(os.path.basename(os.path.dirname(f)) + "-manifest" if os.sep in f else f for f in flags).replace("--", ""))
         path = os.path.join(work, f"{name}.exe")
         r = subprocess.run([sys.executable, os.path.join(HERE, "make_fixture.py"), path] + list(flags),
                            capture_output=True, text=True)
@@ -180,6 +180,46 @@ def test_a_refusal_carries_no_download(work):
 
 # --------------------------------------------------------------------------------- the record
 
+SKY = os.path.join(PAYLOAD, "sky", "patch.json")
+sky_only = pytest.mark.skipif(not os.path.isfile(SKY), reason="no payload/sky/: build it with make web-payload")
+
+
+@sky_only
+def test_sky_option_builds_the_sky_variant(work):
+    """The option takes payload/sky/; the standard build is untouched by it and both say what they are."""
+    exe = fixture(work, "--manifest", SKY)
+    a, b = fvweb.patch(exe), fvweb.patch(exe, sky=True)
+    assert a["sha256"] != b["sha256"] and len(a["exe"]) == len(b["exe"]) == len(exe)
+    assert "Sky Command                 : not included" in a["log"]
+    assert "Sky Command                 : included (experimental" in b["log"]
+    text = {k: open(os.path.join(os.path.dirname(p), "patch.bin"), "rb").read()
+            for k, p in (("std", os.path.join(PAYLOAD, "patch.json")), ("sky", SKY))}
+    assert b"Push [0] to start" in text["sky"] and b"Push [0] to start" not in text["std"]
+
+
+@sky_only
+def test_sky_checks_its_own_sites(work):
+    """The Sky patch has more sites than the standard one, and each is checked: a fixture made for the standard
+    manifest lacks them and is refused, with no download."""
+    with pytest.raises(fvweb.Refused) as e:
+        fvweb.patch(fixture(work), sky=True)
+    assert e.value.stage == "armpatch"
+
+
+def test_sky_and_receive_only_are_refused_together(work):
+    with pytest.raises(fvweb.Refused) as e:
+        fvweb.patch(fixture(work), rx_only=True, sky=True)
+    assert "cannot be combined" in e.value.message
+
+
+@sky_only
+def test_js_setup_reports_the_sky_payload():
+    import json
+    i = json.loads(fvweb.js_setup(TOOLS, PAYLOAD, fvweb.WORK))
+    assert i["sky"]["patch_bin_sha256"] == hashlib.sha256(
+        open(os.path.join(PAYLOAD, "sky", "patch.bin"), "rb").read()).hexdigest() != i["patch_bin_sha256"]
+
+
 def test_build_record_has_the_waivers_and_the_hashes(work):
     waivers = ["  [accepted 2026-12-15T00:00:00.000Z]  1 - Licence and operating responsibility",
                "  [accepted 2026-12-15T00:00:01.000Z]  2 - Damage, warranty and recovery",
@@ -222,9 +262,10 @@ def test_fvweb_adds_no_checks_of_its_own():
     Every `raise Refused` here has to be either a tool's own refusal passed through (`_call`, `run_tool`)
     or one of the few places where nothing has run yet - and those are counted, so adding another is a
     deliberate act with a test to update.
+    The eighth (2026-12-26): receive-only + Sky Command, two options of ours that contradict each other.
     """
     src = open(os.path.join(WEB, "py", "fvweb.py")).read()
-    assert src.count("raise Refused(") == 7, \
+    assert src.count("raise Refused(") == 8, \
         "fvweb.py grew or lost a refusal of its own; every one must be a passthrough or a documented gap"
 
 

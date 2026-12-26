@@ -36,6 +36,32 @@ def read(path):
         return f.read()
 
 
+def flag_view(src, flag="FV_SKYCMD", on=False):
+    """src as the compiler sees it with `flag` defined (on) or not: only #ifdef/#ifndef/#else/#endif blocks on that
+    one macro are resolved, everything else is kept. fv_menu.c holds the Sky Command tables (items 657-659) in
+    FV_SKYCMD branches next to the release ones, and these checks are about the release build."""
+    out, stack = [], []                       # stack: (is_ours, keep_this_branch); None = someone else's #if
+    for line in src.splitlines(keepends=True):
+        t = line.strip()
+        m = re.match(r"#\s*(ifdef|ifndef)\s+(\w+)", t)
+        if m:
+            if m.group(2) == flag:
+                stack.append((True, on if m.group(1) == "ifdef" else not on))
+                continue
+            stack.append((False, True))
+        elif re.match(r"#\s*if\b", t):
+            stack.append((False, True))
+        elif re.match(r"#\s*else\b", t) and stack and stack[-1][0]:
+            stack[-1] = (True, not stack[-1][1])
+            continue
+        elif re.match(r"#\s*endif\b", t) and stack:
+            if stack.pop()[0]:
+                continue
+        if all(keep for _, keep in stack):
+            out.append(line)
+    return "".join(out)
+
+
 def arm_blocks():
     """{(hz, set): 16 bytes} as arm/patch/fv_trim.h writes them, via build/trim_test --dump."""
     out = subprocess.run([TRIM_TEST, "--dump"], capture_output=True, text=True, check=True).stdout
@@ -114,6 +140,67 @@ class ArmAgainstFrankcfg(unittest.TestCase):
         self.assertEqual(int(m.group(1)), len(str(-frankcfg.TRIM_MAX)))
 
 
+SKY_HOOKS = os.path.join(HERE, "..", "arm", "skycmd", "hooks.json")
+
+
+class SkyMenuTables(unittest.TestCase):
+    """The FV_SKYCMD build of fv_menu.c: items 657-659 inserted after 656 (design notes). The same ripple
+    as 656 - NITEMS, the pages, all three editor maps and the walker's bound/wrap, which arm/skycmd/hooks.json
+    overrides by name (tools/armbuild.py). b_skymenu covers the screens; this covers the arithmetic."""
+
+    def setUp(self):
+        self.src = flag_view(read(MENU_C), on=True)
+        self.hooks = {h["name"]: h for h in json.loads(read(HOOKS))["hooks"]}
+        self.hooks.update({h["name"]: h for h in json.loads(read(SKY_HOOKS))["hooks"]})
+
+    def n(self, name):
+        return int(re.search(r"#define\s+%s\s+(\d+)" % name, self.src).group(1))
+
+    def table(self, name):
+        m = re.search(r"%s\[(\w+)\] = \{(.*?)\};" % name, self.src, re.S)
+        size = m.group(1)
+        return (int(size) if size.isdigit() else self.n(size)), m.group(2)
+
+    def test_bound_and_wrap_follow_the_sky_item_count(self):
+        item0, nitems = self.n("ITEM0"), self.n("NITEMS")
+        self.assertEqual(nitems, 19)
+        for site in ("items_bound1", "items_bound2"):
+            self.assertEqual(bytes.fromhex(self.hooks[site]["new"])[0], item0 + nitems, site)
+        self.assertEqual(bytes.fromhex(self.hooks["items_wrap"]["new"])[0], item0 + nitems - 1)
+
+    def test_pages_cover_every_item_and_657_to_659_follow_656(self):
+        _, pages = self.table("fv_pages_extra")
+        sky_n = self.n("SKY_N")
+        runs = [(int(f), eval(n.replace("SKY_N", str(sky_n))))
+                for f, n in re.findall(r"\{\s*ITEM0 \+ (\d+),\s*FV_NAME\(\d+\),\s*([\d +SKY_N]+?),", pages)]
+        self.assertEqual(runs[0], (0, 10), "page 65 holds 650-659")
+        nxt = 0
+        for first, n in runs:
+            self.assertEqual(first, nxt)
+            nxt += n
+        self.assertEqual(nxt, self.n("NITEMS"))
+        size, items = self.table("fv_items_extra")
+        items = re.findall(r"IT\((\d+),\s*(\d+),\s*(KW_FMT_\w+)\)", items)
+        self.assertEqual(len(items), size)
+        self.assertEqual(items[7:10], [("21", "0", "KW_FMT_LIST"), ("22", "3", "KW_FMT_TEXT"), ("23", "3", "KW_FMT_TEXT")])
+
+    def test_every_editor_map_matches_its_items_and_descriptors(self):
+        _, items = self.table("fv_items_extra")
+        kinds = [int(k) for _, k, _ in re.findall(r"IT\((\d+),\s*(\d+),\s*(KW_FMT_\w+)\)", items)]
+        for table, kind, idname, desc in (("fv_listmap_extra", 0, "LIST_ID0", "fv_listdesc_extra"),
+                                          ("fv_txtmap_extra", 3, "TXT_ID0", "fv_txtdesc_extra"),
+                                          ("fv_nummap_extra", 2, "NUM_ID0", None)):
+            size, body = self.table(table)
+            entries = [(int(i), int(d)) for i, d in re.findall(r"\{\s*ITEM0 \+ (\d+),\s*%s \+ (\d+)," % idname, body)]
+            self.assertEqual(size, len(entries) + 1, table + ": entries + the end marker")
+            self.assertEqual(sorted(i for i, _ in entries), [i for i, k in enumerate(kinds) if k == kind], table)
+            self.assertEqual(len({d for _, d in entries}), len(entries), table + ": one descriptor per item")
+            if desc:
+                self.assertEqual(self.table(desc)[0], len(entries), desc)
+        _, body = self.table("fv_listmap_extra")
+        self.assertIn("ITEM0 + 7, LIST_ID0 + 2", body, "657 -> the Sky list descriptor")
+
+
 class MenuTables(unittest.TestCase):
     """Item 655 in arm/patch/fv_menu.c: the counts the stock tables are patched to must match the items added.
 
@@ -122,7 +209,7 @@ class MenuTables(unittest.TestCase):
     nothing before this test compared them. Adding item 655 changed all three."""
 
     def setUp(self):
-        self.src = read(MENU_C)
+        self.src = flag_view(read(MENU_C))              # the release build (no FV_SKYCMD)
         self.hooks = {h["name"]: h for h in json.loads(read(HOOKS))["hooks"]}
 
     def n(self, name):

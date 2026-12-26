@@ -90,14 +90,22 @@ class Radio:
         # thd74-dsp.audio-in-slot is the one this was added for (slot 1 is band B's detector, slot 0 band A's).
         self.extra = list(extra or [])
         # BEMU_EXTRA: more QEMU arguments for every run, e.g. "-icount shift=2,sleep=on" on a loaded host (the TH-D75
-        # night run's A2: host stalls burst the sub-MPU's 1 ms timers and the firmware resets itself).
+        # run's A2: host stalls burst the sub-MPU's 1 ms timers and the firmware resets itself).
         self.extra += os.environ.get("BEMU_EXTRA", "").split()
         if gdb not in (None, 1275):
             raise SystemExit("bemu: gdb only on port 1275 (shared host)")
         self.gdb, self.reboot = gdb, reboot
 
     # ---------------------------------------------------------------- process
-    def start(self):
+    def start(self, slot_wait=None):
+        """slot_wait: seconds to wait for a free QEMU slot (default BEMU_SLOT_WAIT, 0 = refuse at once). A test that
+        stops its own QEMU and starts another (b_skymenu's power cycle, Sky S5d: run 25 lost its slot to another lane
+        between stop and start) passes a long wait so the second half is not thrown away."""
+        if slot_wait is None:
+            slot_wait = float(os.environ.get("BEMU_SLOT_WAIT", "0"))
+        end = time.time() + slot_wait
+        while qemu_count() >= 2 and time.time() < end:
+            time.sleep(10)
         if qemu_count() >= 2:
             raise SystemExit("bemu: two TH-D74 QEMUs already run on this host; wait for one to finish")
         # A second run of the same test would reuse this directory: it would copy a fresh flash over the pflash
@@ -200,13 +208,36 @@ class Radio:
                 "1": 0x03, "2": 0x13, "3": 0x23, "4": 0x02, "5": 0x12, "6": 0x22, "7": 0x01, "8": 0x11,
                 "9": 0x21, "0": 0x10}
 
-    def hold(self, key, seconds=1.6):
-        """Press and hold one key (the radio's long press: Clear in the text editor is a long [A/B])."""
+    def hold(self, key, seconds=1.6, until_change=False, cap=8.0):
+        """Press and hold one key (the radio's long press: Clear in the text editor is a long [A/B]).
+
+        until_change (S5c): a long press is GUEST time, and under icount on a loaded host 1.6 wall seconds were
+        too few for Clear (b_skymenu runs 14, 14b, 20a). With it the key is held for at least `seconds`, then on
+        until the screen differs from the one before the press (the long press fired: the field cleared), at most
+        `cap` wall seconds. Keys act on release for a short press, so a change while held IS the long press. A
+        screen that already shows the result (an empty field) simply holds to the cap, which Clear tolerates."""
         code = self.KEYCODES[key.upper()]
+        h0 = self._screen_hash() if until_change else None
+        t0 = time.time()
         self.cmd(f"qom-set /machine/ic730 down {code:#04x}")
         time.sleep(seconds)
+        if until_change:
+            while time.time() - t0 < cap and self._screen_hash() == h0:
+                time.sleep(0.2)
+            print(f"bemu hold {key}: {time.time() - t0:.1f} s wall", flush=True)
         self.cmd(f"qom-set /machine/ic730 up {code:#04x}")
         time.sleep(0.5)
+
+    def _screen_hash(self):
+        import hashlib
+        tmp = os.path.join(tempfile.gettempdir(), f"bemu_hold_{os.getpid()}.png")
+        if os.path.exists(tmp):
+            os.unlink(tmp)
+        subprocess.run(HMP + ["shot", self.d, tmp], check=True, stdout=subprocess.DEVNULL)
+        with open(tmp, "rb") as f:
+            h = hashlib.sha1(f.read()).hexdigest()
+        os.unlink(tmp)
+        return h
 
     def settle(self, timeout=12.0, quiet=0.6):
         """Block until the screen stops changing, so a shot cannot catch a half-drawn one.

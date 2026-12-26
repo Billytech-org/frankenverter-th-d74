@@ -123,9 +123,20 @@ static int fv_is_reply(const volatile uint32_t *tsp)
  * whose route was built before this check. Only a real PTT that is not a Direct Reply is refused: an automatic,
  * data or reply transmission is never stopped by Frank's missing information. The route hook gives the Frank route
  * only when nothing is missing and never to a reply, so those go out stock. */
+#ifdef FV_SKYCMD
+int fv_sky_active(void);                                       /* arm/skycmd/fv_sky.c */
+#endif
 int fv_tx_gate_c(int band, unsigned ret, const volatile uint32_t *tsp)
 {
     fv_boot_check();
+#ifdef FV_SKYCMD
+    /* K1c (design notes): the Commander's screen text waits in fv_once.msg for pop-up 3's
+     * handler (it runs later, in the UI task). A command frame's TX request passes this gate (kind "other") between
+     * the post and the draw; the suspicion was that clearing the text here made pop-up 3 fall back to a stock text.
+     * A data transmission is never refused below, so its text is left alone while the Commander runs. This alone
+     * did not fix K1c (run 14b: "TX Inhibit!" 1 s later); the rest was the stock redraw, see fv_popup3. */
+    if (!fv_sky_active() || (ret | 1u) == KW_TXC_RET_PTT)
+#endif
     fv_once.msg = 0;
     fv_once.txb_frank = 0;
     fv_txid_clear();            /* every PTT: a stock transmission must not inherit a Frank key-up's mode */
@@ -214,11 +225,24 @@ void fv_show_msg(const char *text)
     kw_status_overlay(1);
     fv_astat.popups++;
 }
+#ifdef FV_SKYCMD
+/* K1c (S2, gdb run k1c1): the pop-up task calls the CURRENT pop-up's show function on every event 0xC, and
+ * stock code raises 0xC without a new pop-up request (0xC001AB16, 0xC0026ACC, 0xC00322C4, ...: status redraws, one
+ * right after a Commander key-up). The one-shot text is gone by then, so that redraw drew stock pop-up 3 = message
+ * 0x73 "TX Inhibit!". While the Commander runs, a redraw keeps Frank's last text; the only stock REQUEST of pop-up 3
+ * (0xC002625C, the TX-refused path) is hooked (fv_sky_inhibit) and drops it, so a real inhibit still shows. */
+static uint8_t fv_pp3_frank;
+void fv_pp3_stock(void) { fv_pp3_frank = 0; }
+#endif
 void fv_popup3(int a0, int a1, int a2, int a3)
 {
     fv_boot_check();
     fv_astat.pp_calls++;                /* so a missing pop-up says whether the stock dispatch reached us */
     const char *m = fv_once.msg;
+#ifdef FV_SKYCMD
+    if (!m && fv_pp3_frank && fv_sky_active()) { kw_status_text(&fv_pp, 1); kw_status_overlay(1); return; }
+    fv_pp3_frank = m != 0;
+#endif
     if (!m) { orig_popup3(a0, a1, a2, a3); return; }
     fv_show_msg(m);
     fv_once.msg = 0;        /* one-shot: kw_popup only posts event 0xC, so this handler runs after its caller has

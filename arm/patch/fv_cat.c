@@ -95,6 +95,17 @@
  * checks its length and answers through 0xC002C134(name, payload, len), which adds the space and the CR. */
 int fv_cat_fk(const volatile uint8_t *cmd, int len, volatile uint8_t *ctx);
 
+/* The status byte a handler leaves in *ctx tells the stock CAT dispatcher what to do with the line queue. The receive
+ * handler 0xC0163240 copies every line it dispatches into a 24-slot ring (0xC00635F0; read index 0xC234953C, write
+ * 0xC234953D) BEFORE calling the handler. Status 2 = done now: the caller pops the line and runs the next queued one.
+ * Status 1 = another task finishes the job and posts "CAT done" (message 0x11000101, 0xC002C190): its drain
+ * 0xC00636A0 pops the head and runs the next entry. Kenwood's synchronous answers (ID, AI, PS...) return 2. FK
+ * answered synchronously and returned 1, so every FK line stayed in the ring and a later drain or status-2 pop RE-RAN
+ * AN OLD LINE (`FK A`, `FK T`: FK T ran twice). Fixed
+ * 2026-12-26. FK T / R / Z keep the status Kenwood's own TX / RX handler wrote (1): their
+ * completion posts "CAT done". */
+#define FK_SYNC 2
+
 __attribute__((section(".rodata.fv_tab_cat.1"), aligned(4), used))
 const struct { void *handler; char name[4]; } fv_cat_extra = { (void *)fv_cat_fk, { 'F', 'K', 0, 0 } };
 
@@ -331,9 +342,17 @@ int fv_cat_fk(const volatile uint8_t *cmd, int len, volatile uint8_t *ctx)
         p = put_hex(p, FV_STAT_WORDS, 2);
         *p++ = stat_present() ? '1' : '0';
         kw_cat_reply("FK", buf, (int)(p - buf));
-        *ctx = 1;
+        *ctx = FK_SYNC;
         return 0;
     }
+#ifdef FV_SKYCMD
+    if (len >= 6 && cmd[2] == ' ' && cmd[3] == 'X') {      /* Sky Command prototype: FK X... (arm/skycmd/fv_sky.c) */
+        void fv_sky_cat(const volatile uint8_t *c, int n);
+        fv_sky_cat(cmd, len);
+        *ctx = FK_SYNC;
+        return 0;
+    }
+#endif
     /* "FK <op>" + CR = 5 bytes: the PTT gate. Each one answers, so the host always knows what the radio did. */
     if (len == 5 && cmd[2] == ' ') {
         int op = cmd[3];
@@ -431,7 +450,7 @@ int fv_cat_fk(const volatile uint8_t *cmd, int len, volatile uint8_t *ctx)
             return 0;
         }
         kw_cat_reply("FK", buf, (int)(p - buf));
-        *ctx = 1;
+        *ctx = (op == 'T' || op == 'R' || op == 'Z') ? 1 : FK_SYNC;     /* T/R/Z: Kenwood's TX/RX handler posts CAT done */
         return 0;
     }
     /* "FK V<ooooo>" + CR = 10: SIXTEEN PIXELS OF THE PANEL at pixel offset ooooo (y * 240 + x), RGB565.
@@ -455,7 +474,7 @@ int fv_cat_fk(const volatile uint8_t *cmd, int len, volatile uint8_t *ctx)
             p = put_hex(p, *kw_fb_px((int)(k / FV_FB_WIDE), (int)(k % FV_FB_WIDE)), 4);
         }
         kw_cat_reply("FK", buf, (int)(p - buf));
-        *ctx = 1;
+        *ctx = FK_SYNC;
         return 0;
     }
     /* "FK G<ooooo>" + CR = 10, "FK P<ooooo><cc><nn>" + CR = 14: the settings store. */
@@ -498,7 +517,7 @@ int fv_cat_fk(const volatile uint8_t *cmd, int len, volatile uint8_t *ctx)
             }
         }
         kw_cat_reply("FK", buf, (int)(p - buf));
-        *ctx = 1;
+        *ctx = FK_SYNC;
         return 0;
     }
     /* "FK S<nn>" / "FK D<nn>" + CR = 7 bytes, with a space at index 2 as every stock handler expects */
@@ -513,7 +532,7 @@ int fv_cat_fk(const volatile uint8_t *cmd, int len, volatile uint8_t *ctx)
             p = put_hex(p, (unsigned)nn, 2);
             p += fv_log_format(q, p, (unsigned)(buf + sizeof buf - p));
             kw_cat_reply("FK", buf, (int)(p - buf));
-            *ctx = 1;
+            *ctx = FK_SYNC;
             return 0;
         }
         if (op == 'Y' || op == 'U') {                      /* press / release one key of the 5x5 matrix        */
@@ -528,7 +547,7 @@ int fv_cat_fk(const volatile uint8_t *cmd, int len, volatile uint8_t *ctx)
             p = put_hex(p, (uint32_t)nn, 2);
             p = put_hex(p, key, 2);
             kw_cat_reply("FK", buf, (int)(p - buf));
-            *ctx = 1;
+            *ctx = FK_SYNC;
             return 0;
         }
         if (op == 'N') {                                   /* pick row nn of the Frank list, as the keypad does */
@@ -538,7 +557,7 @@ int fv_cat_fk(const volatile uint8_t *cmd, int len, volatile uint8_t *ctx)
             p = put_hex(p, (uint32_t)(rc & 0xFF), 2);      /* the row the picker now reports, or 0xFF.. a refusal */
             p = put_hex(p, (uint32_t)fv_pick_count(), 2);  /* how many rows exist, so a host can walk them       */
             kw_cat_reply("FK", buf, (int)(p - buf));
-            *ctx = 1;
+            *ctx = FK_SYNC;
             return 0;
         }
         if (!stat_present()) { kw_cat_qmark(); *ctx = 2; return 0; }
@@ -572,7 +591,7 @@ int fv_cat_fk(const volatile uint8_t *cmd, int len, volatile uint8_t *ctx)
             return 0;
         }
         kw_cat_reply("FK", buf, (int)(p - buf));
-        *ctx = 1;
+        *ctx = FK_SYNC;
         return 0;
     }
 }

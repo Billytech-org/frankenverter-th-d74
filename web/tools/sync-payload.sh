@@ -1,7 +1,7 @@
 #!/bin/bash
 # SPDX-License-Identifier: LicenseRef-BICAT-Proprietary
 # Refill web/payload/ from the repo: the four tool scripts, verbatim, and the two built artifacts that
-# are the whole patch payload. Nothing here is committed - web/payload/ and web/vendor/ are ignored -
+# are the whole patch payload (plus sky/, the ARM patch with Sky Command). Nothing here is committed - web/payload/ and web/vendor/ are ignored -
 # so run this after a fresh clone and after any rebuild of the DSP module or the ARM patch.
 #
 #   web/tools/sync-payload.sh [--check]
@@ -27,6 +27,8 @@ declare -A ART=(
   [fv_hook.out]="$HOOK/fv_hook.out"
   [patch.json]="build/arm/patch/patch.json"
   [patch.bin]="build/arm/patch/patch.bin"
+  [sky/patch.json]="build/arm/patch-sky/patch.json"     # the opt-in variant with Sky Command
+  [sky/patch.bin]="build/arm/patch-sky/patch.bin"
 )
 
 rc=0
@@ -39,7 +41,8 @@ if [ "$CHECK" = 0 ]; then
     echo "REFUSED: no build/web/BUILD.json - build the payload with 'make web-payload'; nothing copied"; exit 1
   fi
   if ! python3 - "$REC" "fv_hook.out=$REPO/${ART[fv_hook.out]}" "patch.json=$REPO/${ART[patch.json]}" \
-       "patch.bin=$REPO/${ART[patch.bin]}" <<'PY'
+       "patch.bin=$REPO/${ART[patch.bin]}" "sky/patch.json=$REPO/${ART[sky/patch.json]}" \
+       "sky/patch.bin=$REPO/${ART[sky/patch.bin]}" <<'PY'
 import hashlib, json, os, sys
 rec = json.load(open(sys.argv[1])); bad = []
 for pair in sys.argv[2:]:
@@ -47,13 +50,14 @@ for pair in sys.argv[2:]:
     got = hashlib.sha256(open(p, "rb").read()).hexdigest() if os.path.exists(p) else "missing"
     if got != rec["sha256"].get(f): bad.append("%s: build %s, record %s (rebuilt since the record?)" % (f, got[:16], str(rec["sha256"].get(f))[:16]))
 if rec.get("callsigns") != "none": bad.append("call-sign table is %r, a distributed payload must be 'none'" % rec.get("callsigns"))
+if rec.get("sky_callsigns") != "none": bad.append("Sky variant: call-sign table is %r, must be 'none'" % rec.get("sky_callsigns"))
 if rec.get("dsp_variant") != "cwrx": bad.append("DSP module variant %r, the release is 'cwrx'" % rec.get("dsp_variant"))
 for b in bad: print("REFUSED:", b)
 sys.exit(1 if bad else 0)
 PY
   then echo "nothing copied - run 'make web-payload'"; exit 1; fi
 fi
-mkdir -p "$WEB/payload/tools"
+mkdir -p "$WEB/payload/tools" "$WEB/payload/sky"
 for f in $TOOLS; do
   src="$REPO/tools/$f"; dst="$WEB/payload/tools/$f"
   if [ "$CHECK" = 1 ]; then
@@ -86,6 +90,7 @@ for f, want in rec["sha256"].items():
     got = hashlib.sha256(open(p, "rb").read()).hexdigest() if os.path.exists(p) else "missing"
     if got != want: bad.append("%s: payload %s, record %s" % (f, got[:16], want[:16]))
 if rec.get("callsigns") != "none": bad.append("call-sign table is %r, a distributed payload must be 'none'" % rec.get("callsigns"))
+if rec.get("sky_callsigns") != "none": bad.append("Sky variant: call-sign table is %r, must be 'none'" % rec.get("sky_callsigns"))
 if rec.get("dsp_variant") != "cwrx": bad.append("DSP module variant %r, the release is 'cwrx'" % rec.get("dsp_variant"))
 for b in bad: print("RECORD:", b)
 sys.exit(1 if bad else 0)

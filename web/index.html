@@ -65,6 +65,7 @@
     <tr><td class="mode">Country flag, NXDN</td><td><strong>Only with your own RadioID NXDN list</strong></td><td>An NXDN id carries no country. Your list supplies it. If the list gives a call sign without a country, Frank uses the call sign's prefix.</td></tr>
     <tr><td class="mode">Favourites and talkgroups</td><td><strong>Yes</strong></td><td></td></tr>
     <tr><td class="mode">Wires-X</td><td><strong>Yes</strong></td><td></td></tr>
+    <tr><td class="mode">Sky Command (work an HF station)</td><td><strong>Only if you tick it</strong></td><td>Experimental: seen working in the emulator, not on a real radio yet. The box is in step 3c.</td></tr>
     <tr><td class="mode">Boot picture</td><td><strong>Kenwood's stock picture</strong></td><td>The page patches the firmware and leaves the picture alone. For your own picture, build from source with <code>tools/mkupdaters.sh --splash</code>.</td></tr>
     <tr><td class="mode">TH-D74 emulator</td><td><strong>Not in this download</strong></td><td>The emulator is a separate project with its own download, not yet published. You bring your own Kenwood updater for it too.</td></tr>
     <tr><td class="mode">Writing settings to the radio over USB (wizard step 6)</td><td><strong>Chrome or Edge only</strong></td><td>The page talks to the radio through WebSerial, and Firefox and Safari lack it. In those browsers the page makes a settings file you load with Menu 810.</td></tr>
@@ -278,6 +279,21 @@
   goes nowhere else.</p>
   <label class="opt"><input type="checkbox" id="rxonly"> Receive only &mdash; leave the transmit patch points
   stock, so the radio decodes the digital modes but still transmits stock D-STAR</label>
+  <label class="opt"><input type="checkbox" id="sky" disabled> <span><strong>Include Sky Command</strong> (experimental)
+  &mdash; work your HF station from the TH-D74, as Kenwood's Sky Command II Commander does</span></label>
+  <div id="sky-info" class="note" hidden>
+    <p><strong>What it is:</strong> everything in the standard Frank Mode build, plus Menus 657&ndash;659. The TH-D74
+    sends commands by packet radio to a Kenwood <em>Transporter</em> (a TS-2000 K type, TM-D710, TH-D72 or similar) wired to
+    your HF rig, and you tune, change mode and talk through it. You need that equipment; without it, leave this box empty.</p>
+    <p><strong>How far it is tested:</strong> in the emulator, against Kenwood's own TH-D72 firmware as the Transporter.
+    <strong>It has not been on a real radio or on the air yet.</strong> It is off until you turn on Menu 657, and it sends nothing
+    until you press [0].</p>
+    <p><strong>Read first:</strong> the <a href="../frank-mode-sky-command-manual.pdf" target="_blank" rel="noopener">Sky Command
+    supplement (PDF)</a> and its <a href="../frank-mode-sky-command-quick-reference.pdf" target="_blank" rel="noopener">quick
+    reference (PDF)</a>. In the US the link is an auxiliary station (&sect;97.201), with its own frequency limits, and a
+    control operator has to be present. The link has no password: whoever uses your call sign on it can control your rig.</p>
+    <p>To remove it later, patch again without this box and run that updater. Your settings stay.</p>
+  </div>
 </section>
 
 <!-- ------------------------------------------------------------------ 4. patch -->
@@ -591,6 +607,7 @@
     <dt>Python</dt><dd id="pv-python">&hellip;</dd>
     <dt>patch target</dt><dd id="pv-target">&hellip;</dd>
     <dt>ARM payload <code>patch.bin</code></dt><dd id="pv-patchbin" class="hash">&hellip;</dd>
+    <dt>ARM payload with Sky Command <code>sky/patch.bin</code></dt><dd id="pv-skybin" class="hash">&hellip;</dd>
     <dt>DSP module <code>fv_hook.out</code></dt><dd id="pv-hook" class="hash">&hellip;</dd>
     <dt>built from</dt><dd id="pv-commit" class="hash">&hellip;</dd>
     <dt>AMBE+2 coder</dt><dd id="pv-ambe2">&hellip;</dd>
@@ -599,7 +616,7 @@
   <p class="note">The payload carries <strong>no call-sign database</strong>: caller ID shows the caller's DMR, P25
   or NXDN id number. Call signs (DMR and P25, and NXDN with its caller's country) need your own RadioID downloads
   (<code>user.csv</code> and <code>nxdn.csv</code>) and a build from source (see the README).</p>
-  <p class="note">Those two hashes are the entire payload, and both are our own compiled code. Check them
+  <p class="note">Those hashes are the entire payload, and all of it is our own compiled code. Check them
   against the published values before you trust this page.</p>
 </section>
 

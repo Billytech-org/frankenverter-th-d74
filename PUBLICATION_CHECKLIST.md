@@ -7,6 +7,19 @@ Prepared 2026-12-20 against the pre-publication audit's must-fix list (M1-M13, r
 now resolved (`docs/LICENSE_DECISIONS.md`, *Owner's decisions, 2026-12-22*); the public home is
 https://github.com/Billytech-org/frankenverter-th-d74.
 
+## Refresh 2026-12-26 (Sky Command option, `FK` status fix)
+
+Same method as below: merged file by file three ways from the development tree (base: the source of the 2026-12-25 refresh); one
+conflict (`tools/mkupdaters.sh`, both sides kept). Same exclusions as below.
+
+* **Added:** the `FK` queue fix (`arm/patch/fv_cat.c`, `tests/test_catstatus.py`, `tests/emu/b_catq.py`); Sky Command
+  (`arm/skycmd/`, `src/fv_sky.h`, `src/fv_skycfg.h`, `tests/sky_test.c`, `tests/test_skycmd.py`, `tools/skyrelay.py`), its supplement,
+  quick reference and four emulator screenshots (opened by eye: `N0CALL` only, test frequencies); the web patcher's second variant.
+* **Not here:** the Sky Command design record and its emulator gates (they need a development harness), every TH-D75 branch of the code.
+* **Scrubbed in the new material:** development paths, work-log references, TH-D75 build branches. The scrubbed tree builds
+  `patch.bin` byte-identical to the development tree's, in both variants.
+* **Scans, tests, payload:** `RELEASE_NOTES_2026-12-26.md`.
+
 ## Refresh 2026-12-25 (source `b-mode` at `d8ca26e`)
 
 Same method: `git show d8ca26e:<path>`, merged file by file three ways (base `273f4dc`, ours = this tree, theirs =

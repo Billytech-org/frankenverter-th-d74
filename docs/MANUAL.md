@@ -98,6 +98,7 @@ runs a personal build that adds the rows marked **No**; that build may not be sh
 | Country flag, NXDN | **Only with your own RadioID NXDN list** | An NXDN id carries no country. Your list supplies it. If the list gives a call sign without a country, Frank uses the call sign's prefix. |
 | Favourites and talkgroups | **Yes** | |
 | Wires-X | **Yes** | |
+| Sky Command (work an HF station) | **Only if you tick it** | Experimental: seen working in the emulator, not on a real radio yet. Menus 657-659; see the Sky Command supplement (`docs/SKYCOMMAND_MANUAL.md`). |
 | Boot picture | **Kenwood's stock picture** | The page patches the firmware and leaves the picture alone. For your own picture, build from source with `tools/mkupdaters.sh --splash`. |
 | TH-D74 emulator | **Not in this download** | The emulator is a separate project with its own download, not yet published. You bring your own Kenwood updater for it too. |
 | Writing settings to the radio over USB (wizard step 6) | **Chrome or Edge only** | The page talks to the radio through WebSerial, and Firefox and Safari lack it. In those browsers the page makes a settings file you load with Menu 810. |
@@ -608,6 +609,10 @@ Over the radio's USB serial port, `FK` plus a letter:
 **Software PTT is deliberately gated**: arm, then key, with a ceiling and a dead-man timer, and it disarms
 itself. There is no unrestricted remote PTT and there will not be one.
 
+**Fixed 2026-12-26 [built]:** in earlier images the radio kept each answered `FK` line in its own queue and could run
+an old one again later: `FK A` then `FK T` keyed up twice, still inside the arm window. An answered `FK` line is now
+done.
+
 ### Setting the radio up from a computer **[radio]**
 
 `G` and `P` are the menus over USB. Every setting the radio keeps — Kenwood's and Frank's — is a field in one
@@ -1106,6 +1111,9 @@ Honest list, in the order it matters. Revised 2026-12-20 with the `WX` image on 
 15. **Dual receive is settled as no** for Frank (`docs/DUALRX.md`).
 16. ~~**CW receive and the contact log**~~ — done and on the radio since 2026-12-16 (§11, §12); the contact log's
     on-air S-meter check is still owed.
+17. **Sky Command** **[built]**: an option when you patch (*Include Sky Command*, off by default). It makes the TH-D74 a
+    Sky Command II Commander for an HF station. Seen working in the emulator, not yet on a real radio or on the air.
+    `docs/SKYCOMMAND_MANUAL.md`.
 
 <div class="pagebreak"></div>
 
@@ -1120,6 +1128,7 @@ Honest list, in the order it matters. Revised 2026-12-20 with the `WX` image on 
 | `docs/REPEATERS.md` | **Before using a real repeater.** What limits Frank Mode there |
 | `docs/ROUTES.md` | The route fields (RPT1, UR, RPT2) and the card lists, in detail |
 | `docs/INSTALL_GUIDE.md` | **Installing Frank Mode.** The web wizard's nine steps with every page and radio screen, Black and White, and the way back |
+| `docs/SKYCOMMAND_MANUAL.md` | **Sky Command supplement**, for updaters patched with that option: working an HF station from the TH-D74 through a Kenwood Transporter (TS-2000 K, TM-D710, TH-D72). One sheet: `docs/SKYCOMMAND_QUICKREF.md` |
 | `docs/STATUS.md` | **First.** One screen, present tense, what is true today (`docs/STATE.md` is the long reference) |
 | `docs/ARCHITECTURE.md` | Before assuming this is an ARM patch. It is not |
 | `docs/BUDGET.md` | **Before adding anything to the DSP.** About 1 KB free — re-read the map, never quote it |

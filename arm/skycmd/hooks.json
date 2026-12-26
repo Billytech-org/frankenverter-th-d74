@@ -1,0 +1,18 @@
+{"hooks": [
+  {"name": "sky_rx", "type": "bl", "site": "0xC010B55E", "call": "fv_sky_rx_hook"},
+  {"name": "sky_bcn", "type": "bl", "site": "0xC010B416", "call": "fv_sky_bcn"},
+  {"name": "sky_key0", "type": "bl", "site": "0xC004E01E", "call": "fv_sky_key"},
+  {"name": "sky_key1", "type": "bl", "site": "0xC004E054", "call": "fv_sky_key"},
+  {"name": "sky_key2", "type": "bl", "site": "0xC004E08A", "call": "fv_sky_key"},
+  {"name": "sky_key3", "type": "bl", "site": "0xC004E1FC", "call": "fv_sky_key"},
+  {"name": "sky_key4", "type": "bl", "site": "0xC004E204", "call": "fv_sky_key"},
+  {"name": "sky_key5", "type": "bl", "site": "0xC004E26C", "call": "fv_sky_key"}
+,
+  {"name": "items_bound1", "type": "bytes", "site": "0xC012F106", "stock": "c92d", "new": "dc2d"},
+  {"name": "items_bound2", "type": "bytes", "site": "0xC012ED3C", "stock": "c92d", "new": "dc2d"},
+  {"name": "items_wrap", "type": "bytes", "site": "0xC012ED42", "stock": "c822", "new": "db22"},
+  {"name": "sky_dial", "type": "bl", "site": "0xC004E226", "call": "fv_sky_dial"},
+  {"name": "sky_inhibit", "type": "bl", "site": "0xC002625C", "call": "fv_sky_inhibit"},
+  {"name": "sky_optname", "type": "bl", "site": "0xC0003D80", "call": "fv_optname_copy"},
+  {"name": "sky_freq", "type": "bl", "site": "0xC00733D0", "call": "fv_sky_freq"}
+]}

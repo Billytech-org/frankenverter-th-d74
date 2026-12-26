@@ -179,7 +179,8 @@ The page patches **your copy** of Kenwood's updater in the tab. Nothing is uploa
    install is your responsibility: your own risk, no support owed, and the FrankenVerter Personal-Use Licence read
    and accepted (the box links to it). The build record names each waiver with the time you ticked it.
 3. **3c Your firmware.** Pick `TH-D74_V111_e.exe`. *Receive only* is there if you want Frank to decode but
-   transmit stock D-STAR.
+   transmit stock D-STAR. *Include Sky Command* adds the menus for working an HF station from the TH-D74. It is
+   experimental and needs a Kenwood Transporter at the station: leave it empty unless you have read the Sky Command supplement.
 4. **3d Patch.** The button lists what it is waiting for. Press **Patch my updater** when the list is empty.
    Download the patched updater and the build record. Keep both.
 5. **3e Install it.** On Windows, run the patched `.exe` and follow its own instructions, the same as Kenwood's.

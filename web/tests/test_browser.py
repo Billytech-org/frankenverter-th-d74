@@ -55,11 +55,13 @@ def check(cond, what):
         raise Fail(what)
 
 
-def native(stock, out, work, rx_only=False):
+def native(stock, out, work, rx_only=False, sky=False):
     """The same chain under native CPython, for the browser's output to be compared against."""
     cmd = [sys.executable, os.path.join(WEB, "py", "fvweb.py"), "--work", work, stock, out]
     if rx_only:
         cmd.insert(2, "--rx-only")
+    if sky:
+        cmd.insert(2, "--sky")
     r = subprocess.run(cmd, capture_output=True, text=True)
     if r.returncode != 0:
         raise Fail(f"the native reference run failed: {r.stdout}\n{r.returncode}")
@@ -263,7 +265,30 @@ def main():
             check("receive only" in text, "build record says which build it is")
             page.locator("#rxonly").click()
 
+            print("\n[4c] the same with Sky Command")
+            check(not page.locator("#sky").is_checked() and not page.locator("#sky").is_disabled(),
+                  "the Sky Command option is there and is OFF by default")
+            check(not page.locator("#sky-info").is_visible(), "its explanation is folded away")
+            page.locator("#rxonly").click()
+            page.locator("#sky").click()
+            check(not page.locator("#rxonly").is_checked(), "choosing Sky Command clears receive-only")
+            info = page.locator("#sky-info").inner_text()
+            check("not been on a real radio" in info and "auxiliary station" in info, "the page says how far it is tested, and the rule")
+            skyfix = fixture(os.path.join(tmp, "good-sky.exe"), "--manifest", os.path.join(WEB, "payload", "sky", "patch.json"))
+            skyref = native(skyfix, os.path.join(tmp, "good-native-sky.exe"), work, sky=True)
+            text = run_patch(p, skyfix, skyref, "4c", a.timeout)
+            check("included (experimental" in text, "build record says Sky Command is in")
+            p.shot("sky")
+            page.locator("#rxonly").click()
+            check(not page.locator("#sky").is_checked(), "choosing receive-only clears Sky Command")
+            page.locator("#rxonly").click()
+
             if a.stock:
+                print("\n[5-sky] the real Kenwood updater with Sky Command")
+                page.locator("#sky").click()
+                ref = native(a.stock, os.path.join(tmp, "stock-native-sky.exe"), work, sky=True)
+                run_patch(p, a.stock, ref, "5s", a.timeout)
+                page.locator("#sky").click()
                 print("\n[5] the real Kenwood updater (read off disk by the browser, never served)")
                 ref = native(a.stock, os.path.join(tmp, "stock-native.exe"), work)
                 run_patch(p, a.stock, ref, "5", a.timeout)

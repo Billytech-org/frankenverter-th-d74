@@ -29,7 +29,11 @@
 #define TXT_ID0 47                                    /* stock text descriptors 0-46                             */
 #define LIST_ID0 130                                  /* stock list descriptors 0-129                            */
 #define ITEM0   201                                   /* stock items 0-200                                       */
+#ifndef FV_SKYCMD
 #define NITEMS  16                                    /* Frank items 201-216 (bounds 0xD9 / wrap 0xD8)           */
+#else
+#define NITEMS  19                                    /* + Sky 657-659 (bounds 0xDC / wrap 0xDB, skycmd/hooks.json) */
+#endif
 #define KW_MENU_GROUP (*(volatile uint8_t *)0xC235E332u)  /* the current group index (Step 1 (p))                */
 #define FV_GROUP_DIGITAL 5                            /* group 6 Digital, index 5                                */
 #define FV_IDX_OFF  0x38Cu                            /* store offset of the saved menu index (B14)              */
@@ -51,6 +55,11 @@ static const char fv_names[21][20] = {
     "M17 CAN", "M17 Destination",
 };
 #define FV_NAME(k) ((int16_t)(-16 - (k)))
+#ifdef FV_SKYCMD
+/* Sky Command (design notes): items 657-659 and the 657 option "Commander", names -37..-40 */
+#define FV_SKY_NNAMES 4
+static const char fv_names_sky[FV_SKY_NNAMES][20] = { "Sky Command", "Sky Transporter", "Sky Tone", "Commander" };
+#endif
 __attribute__((used)) void fv_name_copy_c(char *dst, const char *src, int n, int id)
 {
     fv_boot_check();
@@ -60,6 +69,12 @@ __attribute__((used)) void fv_name_copy_c(char *dst, const char *src, int n, int
         for (int i = 0; i < 20; i++) dst[i] = fv_names[k][i];
         return;
     }
+#ifdef FV_SKYCMD
+    if (i16 <= -16 && k < 21 + FV_SKY_NNAMES) {
+        for (int i = 0; i < 20; i++) dst[i] = fv_names_sky[k - 21][i];
+        return;
+    }
+#endif
     orig_name_copy(dst, src, n);
 }
 /* hook: the 20-byte copy (BL 0xC00105DE at 0xC0000264) in the menu-name getter 0xC0000238(dst, id); r5 = id */
@@ -67,6 +82,15 @@ __attribute__((naked)) void fv_name_copy(void)
 {
     __asm__ volatile("push {r4, lr}\n\tmov r3, r5\n\tbl fv_name_copy_c\n\tpop {r4, pc}\n");
 }
+#ifdef FV_SKYCMD
+/* hook (Sky, S5b): the same 20-byte copy (BL 0xC00105DE at 0xC0003D80) in the LIST OPTION text getter
+ * 0xC0003D54(dst, id), table 0xC0003D88 (40 bytes an id, entry 1 "Off"); r5 = id. 657's option FV_NAME(24) is
+ * drawn through this getter, not 0xC0000238, so without it the second option was blank. */
+__attribute__((naked)) void fv_optname_copy(void)
+{
+    __asm__ volatile("push {r4, lr}\n\tmov r3, r5\n\tbl fv_name_copy_c\n\tpop {r4, pc}\n");
+}
+#endif
 
 /* ---------------------------------------------------------------- the settings edit */
 static uint8_t m_v1[FVP_V1_LEN], m_e[FVP_EXT_LEN];
@@ -203,11 +227,33 @@ static const void *const fv_cs_signed[6] = { KW_ROWS_EMPTY, &fv_rows_signed, KW_
 /* descriptor (20 bytes): maxlen, 0x7F, 0x7F, 0, load, save, charset, keymap */
 struct kw_txtdesc { uint8_t maxlen, a, b, z; void (*load)(char *); void (*save)(const char *); const void *cs, *km; };
 #define TD(len, n, cs) { len, 0x7F, 0x7F, 0, fv_txt_load_##n, fv_txt_save_##n, cs, KW_KM_CALL }
+#ifndef FV_SKYCMD
 __attribute__((section(".rodata.fv_tab_txtdesc.1"), aligned(4), used))
 const struct kw_txtdesc fv_txtdesc_extra[9] = {
+#else
+/* 659: digits and the decimal point (key 0's second press, and the extra key), as 655 reaches its '-' */
+void fv_txt_load_skytrp(char *b);
+void fv_txt_save_skytrp(const char *b);
+void fv_txt_load_skytone(char *b);
+void fv_txt_save_skytone(const char *b);
+static const struct kw_rows fv_rows_tone = { { "0.", "1", "2", "3", "4", "5", "6", "7", "8", "9", "." }, { 0, 0, 0 } };
+static const void *const fv_cs_tone[6] = { KW_ROWS_EMPTY, &fv_rows_tone, KW_ROWS_EMPTY, KW_ROWS_EMPTY, KW_ROWS_EMPTY, KW_ROWS_EMPTY };
+/* 658: a Transporter call needs its SSID, and the extra key gives a blank, not '-', with the stock call charset
+ * (KW_CS_CALL) and with a row of our own (b_skymenu runs 12, 13: "N0CALL 1"). So '-' is key 0's second press, as
+ * 655 reaches its '-' and 659 its '.'. Letters on 2-9 as the keys print them. */
+static const struct kw_rows fv_rows_ssid = { { "0-", "1", "ABC2", "DEF3", "GHI4", "JKL5", "MNO6", "PQRS7", "TUV8", "WXYZ9", "-" },
+                                             { 0, 0, 0 } };
+static const void *const fv_cs_ssid[6] = { KW_ROWS_EMPTY, &fv_rows_ssid, KW_ROWS_EMPTY, KW_ROWS_EMPTY, KW_ROWS_EMPTY, KW_ROWS_EMPTY };
+__attribute__((section(".rodata.fv_tab_txtdesc.1"), aligned(4), used))
+const struct kw_txtdesc fv_txtdesc_extra[11] = {
+#endif
     TD(8, dmr_id, fv_cs_digits), TD(9, dmr_tg, fv_cs_tg), TD(8, p25_id, fv_cs_digits), TD(3, nac, fv_cs_hex),
     TD(5, p25_tg, fv_cs_digits), TD(5, nxdn_id, fv_cs_digits), TD(5, nxdn_tg, fv_cs_digits), TD(8, m17, KW_CS_CALL),
-    TD(FV_TRIM_FIELD, trim, fv_cs_signed) };                      /* id TXT_ID0 + 8 = 55, item 655 */
+    TD(FV_TRIM_FIELD, trim, fv_cs_signed)                         /* id TXT_ID0 + 8 = 55, item 655 */
+#ifdef FV_SKYCMD
+    , TD(9, skytrp, fv_cs_ssid), TD(5, skytone, fv_cs_tone)       /* ids 56, 57: items 658, 659 */
+#endif
+    };
 
 /* ---------------------------------------------------------------- 654 Frank TX: list editor (kind 0, D-B13) */
 int fv_list_get_tx(void) { fv_edit_begin(); return (m_v1[3] >> 1) & 1; }           /* 0 Off, 1 On (v1 flag bit 1) */
@@ -233,17 +279,65 @@ void fv_list_set_log(int idx)
     m_v1[3] = (uint8_t)((m_v1[3] & ~4u) | (idx ? 4u : 0u));
     fv_edit_end();
 }
+#ifdef FV_SKYCMD
+/* ---------------------------------------------------------------- 657-659 Sky Command (design notes)
+ * The settings live in the extension block's unused band-B route slot (src/fv_skycfg.h). 657 Commander starts the
+ * Commander at once with Menu 500's call and 658's call; if either is missing or they are equal, the radio beeps
+ * and 657 stays Off, as the D72 does. 659 is typed ("88.5", ENT): a value that is not one of the 50 tones beeps. */
+#include "../../src/fv_skycfg.h"
+int  fv_sky_menu_start(void);                        /* arm/skycmd/fv_sky.c: 1 = running                        */
+void fv_sky_menu_stop(void);
+void fv_sky_menu_tone(int t);
+int fv_list_get_sky(void) { fv_edit_begin(); return fvs_cfg_mode(m_e); }
+void fv_list_set_sky(int idx)
+{
+    fv_edit_begin();
+    fvs_cfg_set_mode(m_e, idx ? FVS_MODE_CMDR : FVS_MODE_OFF);
+    fv_edit_end();                                   /* saved first: the Commander reads the block itself       */
+    if (!idx) { fv_sky_menu_stop(); return; }
+    if (!fv_sky_menu_start()) {
+        kw_sound(0xA);
+        fv_edit_begin(); fvs_cfg_set_mode(m_e, FVS_MODE_OFF); fv_edit_end();
+    }
+}
+void fv_txt_load_skytrp(char *b) { fv_edit_begin(); fvs_cfg_trp(m_e, b); }
+void fv_txt_save_skytrp(const char *b)
+{
+    fv_edit_begin();
+    if (!fvs_cfg_set_trp(m_e, b)) { kw_sound(0xA); return; }
+    fv_edit_end();
+}
+void fv_txt_load_skytone(char *b) { fv_edit_begin(); fvs_tone_fmt(fvs_cfg_tone(m_e), b); }
+void fv_txt_save_skytone(const char *b)
+{
+    int t = fvs_tone_parse(b);
+    if (t < 0) { kw_sound(0xA); return; }
+    fv_edit_begin(); fvs_cfg_set_tone(m_e, t); fv_edit_end();
+    fv_sky_menu_tone(t);
+}
+#endif
 /* descriptor (20 bytes, Step 1 section 4): 0, last option, default, 0x5F, get, set, apply, option ids */
 struct kw_listdesc { uint8_t z, last, def, f5; int (*get)(void); void (*set)(int); void (*apply)(void);
                      const uint16_t *opts; };
+#ifndef FV_SKYCMD
 __attribute__((section(".rodata.fv_tab_listdesc.1"), aligned(4), used))
 const struct kw_listdesc fv_listdesc_extra[2] = {
     { 0, 1, 1, 0x5F, fv_list_get_tx, fv_list_set_tx, 0, KW_OPTS_OFFON },      /* LIST_ID0 + 0, item 654 */
     { 0, 1, 1, 0x5F, fv_list_get_log, fv_list_set_log, 0, KW_OPTS_OFFON } };  /* LIST_ID0 + 1, item 656 */
+#else
+/* 657's options: the stock "Off" id (KW_OPTS_OFFON[0]) and "Commander" through the name hook (id -40) */
+static const uint16_t fv_opts_sky[2] = { 1, (uint16_t)FV_NAME(24) };   /* stock Off = id 1 (0xC014BEFC: 1, 2) */
+__attribute__((section(".rodata.fv_tab_listdesc.1"), aligned(4), used))
+const struct kw_listdesc fv_listdesc_extra[3] = {
+    { 0, 1, 1, 0x5F, fv_list_get_tx, fv_list_set_tx, 0, KW_OPTS_OFFON },      /* LIST_ID0 + 0, item 654 */
+    { 0, 1, 1, 0x5F, fv_list_get_log, fv_list_set_log, 0, KW_OPTS_OFFON },    /* LIST_ID0 + 1, item 656 */
+    { 0, 1, 0, 0x5F, fv_list_get_sky, fv_list_set_sky, 0, fv_opts_sky } };    /* LIST_ID0 + 2, item 657 */
+#endif
 
 /* ---------------------------------------------------------------- items 201-214, pages 65-69, editor maps */
 struct kw_item { int16_t name; uint8_t kind, b3, b4, b5, b6, b7; const void *cond, *fmt; };
 #define IT(k, kind, fmt) { FV_NAME(k), kind, 0, 0, 0x7F, 0, 0, 0, fmt }
+#ifndef FV_SKYCMD
 __attribute__((section(".rodata.fv_tab_items.1"), aligned(4), used))
 const struct kw_item fv_items_extra[NITEMS] = {
     IT(5, 3, KW_FMT_TEXT), IT(6, 3, KW_FMT_TEXT), IT(7, 2, KW_FMT_NUMBER), IT(8, 2, KW_FMT_NUMBER),   /* 650-653 */
@@ -252,15 +346,36 @@ const struct kw_item fv_items_extra[NITEMS] = {
     IT(15, 3, KW_FMT_TEXT), IT(16, 2, KW_FMT_NUMBER), IT(17, 3, KW_FMT_TEXT),                        /* 670-672 */
     IT(18, 2, KW_FMT_NUMBER),                                                                         /* 680     */
     IT(19, 2, KW_FMT_NUMBER), IT(20, 3, KW_FMT_TEXT) };                                               /* 690-691 */
-
+#else
+/* 657 list, 658 text, 659 text after 656: every Frank index above 656 moves up by 3 (SKY_N), here and in the
+ * pages and the maps below; the stock walker's bound/wrap are overridden in arm/skycmd/hooks.json. */
+#define SKY_N 3
+__attribute__((section(".rodata.fv_tab_items.1"), aligned(4), used))
+const struct kw_item fv_items_extra[NITEMS] = {
+    IT(5, 3, KW_FMT_TEXT), IT(6, 3, KW_FMT_TEXT), IT(7, 2, KW_FMT_NUMBER), IT(8, 2, KW_FMT_NUMBER),   /* 650-653 */
+    IT(9, 0, KW_FMT_LIST), IT(10, 3, KW_FMT_TEXT), IT(11, 0, KW_FMT_LIST),                       /* 654-656 */
+    IT(21, 0, KW_FMT_LIST), IT(22, 3, KW_FMT_TEXT), IT(23, 3, KW_FMT_TEXT),                         /* 657-659 */
+    IT(12, 3, KW_FMT_TEXT), IT(13, 3, KW_FMT_TEXT), IT(14, 3, KW_FMT_TEXT),                          /* 660-662 */
+    IT(15, 3, KW_FMT_TEXT), IT(16, 2, KW_FMT_NUMBER), IT(17, 3, KW_FMT_TEXT),                        /* 670-672 */
+    IT(18, 2, KW_FMT_NUMBER),                                                                         /* 680     */
+    IT(19, 2, KW_FMT_NUMBER), IT(20, 3, KW_FMT_TEXT) };                                               /* 690-691 */
+#endif
 struct kw_page { uint16_t first; int16_t name; uint16_t n, z; };
+#ifndef FV_SKYCMD
 __attribute__((section(".rodata.fv_tab_pages.1"), aligned(4), used))
 const struct kw_page fv_pages_extra[5] = {    /* page 65 now holds seven, 650-656; stock group-6 page 66 */
     { ITEM0 + 0, FV_NAME(0), 7, 0 }, { ITEM0 + 7, FV_NAME(1), 3, 0 }, { ITEM0 + 10, FV_NAME(2), 3, 0 },
     { ITEM0 + 13, FV_NAME(3), 1, 0 }, { ITEM0 + 14, FV_NAME(4), 2, 0 } }; /* holds ten, so seven is unremarkable */
+#else
+__attribute__((section(".rodata.fv_tab_pages.1"), aligned(4), used))
+const struct kw_page fv_pages_extra[5] = {    /* page 65 holds ten with Sky Command: 650-659 */
+    { ITEM0 + 0, FV_NAME(0), 7 + SKY_N, 0 }, { ITEM0 + 10, FV_NAME(1), 3, 0 }, { ITEM0 + 13, FV_NAME(2), 3, 0 },
+    { ITEM0 + 16, FV_NAME(3), 1, 0 }, { ITEM0 + 17, FV_NAME(4), 2, 0 } };
+#endif
 
 /* editor maps: the copies stop before the stock end marker; Frank's entries and a marker follow */
 struct kw_map { uint16_t item; uint8_t id, z; };
+#ifndef FV_SKYCMD
 __attribute__((section(".rodata.fv_tab_nummap.1"), aligned(4), used))
 const struct kw_map fv_nummap_extra[6] = {   /* 652, 653, 671, 680, 690 (+1 again on every index above 655) */
     { ITEM0 + 2, NUM_ID0 + 0, 0 }, { ITEM0 + 3, NUM_ID0 + 1, 0 }, { ITEM0 + 11, NUM_ID0 + 2, 0 },
@@ -275,6 +390,24 @@ __attribute__((section(".rodata.fv_tab_listmap.1"), aligned(4), used))
 const struct kw_map fv_listmap_extra[3] = { { ITEM0 + 4, LIST_ID0 + 0, 0 },      /* 654 Frank TX */
                                            { ITEM0 + 6, LIST_ID0 + 1, 0 },      /* 656 QSO Log  */
                                            { 0xFFFF, 0, 0 } };
+#else
+__attribute__((section(".rodata.fv_tab_nummap.1"), aligned(4), used))
+const struct kw_map fv_nummap_extra[6] = {   /* 652, 653, 671, 680, 690 */
+    { ITEM0 + 2, NUM_ID0 + 0, 0 }, { ITEM0 + 3, NUM_ID0 + 1, 0 }, { ITEM0 + 14, NUM_ID0 + 2, 0 },
+    { ITEM0 + 16, NUM_ID0 + 3, 0 }, { ITEM0 + 17, NUM_ID0 + 4, 0 }, { 0xFFFF, 0, 0 } };
+__attribute__((section(".rodata.fv_tab_txtmap.1"), aligned(4), used))
+const struct kw_map fv_txtmap_extra[12] = {  /* 650, 651, 655, 658, 659, 660, 661, 662, 670, 672, 691 */
+    { ITEM0 + 0, TXT_ID0 + 0, 0 }, { ITEM0 + 1, TXT_ID0 + 1, 0 }, { ITEM0 + 5, TXT_ID0 + 8, 0 },
+    { ITEM0 + 8, TXT_ID0 + 9, 0 }, { ITEM0 + 9, TXT_ID0 + 10, 0 },
+    { ITEM0 + 10, TXT_ID0 + 2, 0 }, { ITEM0 + 11, TXT_ID0 + 3, 0 }, { ITEM0 + 12, TXT_ID0 + 4, 0 },
+    { ITEM0 + 13, TXT_ID0 + 5, 0 }, { ITEM0 + 15, TXT_ID0 + 6, 0 }, { ITEM0 + 18, TXT_ID0 + 7, 0 },
+    { 0xFFFF, 1, 0 } };
+__attribute__((section(".rodata.fv_tab_listmap.1"), aligned(4), used))
+const struct kw_map fv_listmap_extra[4] = { { ITEM0 + 4, LIST_ID0 + 0, 0 },      /* 654 Frank TX     */
+                                           { ITEM0 + 6, LIST_ID0 + 1, 0 },      /* 656 QSO Log      */
+                                           { ITEM0 + 7, LIST_ID0 + 2, 0 },      /* 657 Sky Command  */
+                                           { 0xFFFF, 0, 0 } };
+#endif
 
 /* ---------------------------------------------------------------- B13: items 201-214 belong to group 6 */
 void kw_menu_redraw(int what);                   /* 0xC0037D78, fv_stock.S (Step 1 (p))                     */

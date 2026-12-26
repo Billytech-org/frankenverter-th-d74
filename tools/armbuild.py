@@ -172,6 +172,18 @@ def build(flash_path, hooks_path, outdir, extra_src=(), allow_no_hooks=False, pa
         fail(f"bad hooks file {hooks_path}: {type(e).__name__}: {e}")
     if not hooks and not allow_no_hooks:
         fail(f"{hooks_path} has no hooks (use --allow-no-hooks to build the image anyway)")
+    sky = os.environ.get("FV_SKYCMD") == "1"                   # Sky Command prototype (design notes):
+    if sky:                                                    # off, nothing below differs from a release build
+        sky_dir = os.path.join(os.path.dirname(os.path.abspath(patch_dir)), "skycmd")
+        with open(os.path.join(sky_dir, "hooks.json")) as f:
+            sky_hooks = json.load(f)["hooks"]
+        # a Sky hook with a release hook's name REPLACES it (the menu walker's bound/wrap for items 657-659)
+        over = {h["name"]: h for h in sky_hooks if any(b["name"] == h["name"] for b in hooks)}
+        hooks = [over.get(h["name"], h) for h in hooks] + [h for h in sky_hooks if h["name"] not in over]
+        if over:
+            print(f"armbuild: FV_SKYCMD=1 overrides {sorted(over)}")
+        extra_src = (*extra_src, sky_dir)
+        print("armbuild: FV_SKYCMD=1 - Sky Command prototype compiled in (NOT a release build)")
     asm = armhook.origsyms(hooks, seg)
     calls = armhook.needed_symbols(hooks)
     sources = []
@@ -194,7 +206,7 @@ def build(flash_path, hooks_path, outdir, extra_src=(), allow_no_hooks=False, pa
               f"{cs_t['stats']['count']} call signs, {cs_t['stats']['bytes']} bytes")
         print(f"armbuild: NXDN call sign table {os.path.basename(nx_src)} sha256 {nx_sha[:16]}: "
               f"{nx_t['stats']['count']} call signs, {nx_t['stats']['bytes']} bytes")
-        cflags = CFLAGS + ["-I", gen]
+        cflags = CFLAGS + ["-I", gen] + (["-DFV_SKYCMD", "-I", patch_dir] if sky else [])
         origs = os.path.join(tmp, "orig.s")
         with open(origs, "w") as f:
             f.write(asm)

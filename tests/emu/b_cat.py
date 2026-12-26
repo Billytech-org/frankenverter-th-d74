@@ -28,7 +28,7 @@ from bemu import Radio, FV, map_addr, arm_sym  # noqa: E402
 
 CAT_PORT = 5578                        # not 1234 (the IC-705 owns it) and not 1275 (bemu's gdb)
 FV_STAT_MAGIC = 0x33484B46             # "FKH3"
-FV_STAT_WORDS = 93
+FV_STAT_WORDS = 96
 PTT_HZ, PTT_CEIL, PTT_DEAD, PTT_ARM = 200, 10, 2, 60
 PTT_START = 2                  # arm/patch/fv_cat.c FV_PTT_START: seconds to confirm a key-up started
 
@@ -153,7 +153,7 @@ def readout_rows(r, c):
             mem16 += [w & 0xFFFF, (w >> 16) & 0xFFFF]
         check(pairs == mem16, f"FK D00 equals fv_dbg in memory: {pairs[:4]} vs {mem16[:4]}")
 
-    check(c.ask("FK Q") == "?", "an unknown FK op answers ?")
+    check(c.ask("FK X") == "?", "an unknown FK op answers ?")   # FK Q is the contact log since m56
     check(c.ask("FK SZZ") == "?", "a bad hex index answers ?")
 
 

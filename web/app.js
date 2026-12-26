@@ -72,6 +72,10 @@ $("file").addEventListener("change", (e) => {
   gate();
 });
 
+// Sky Command transmits commands to an HF station, so it and "receive only" exclude each other (fvweb.py refuses the pair too).
+$("sky").addEventListener("change", () => { if ($("sky").checked) $("rxonly").checked = false; $("sky-info").hidden = !$("sky").checked; });
+$("rxonly").addEventListener("change", () => { if ($("rxonly").checked) { $("sky").checked = false; $("sky-info").hidden = true; } });
+
 // ------------------------------------------------------------------------------------ the worker
 
 const worker = new Worker(new URL("./patch-worker.js", import.meta.url), { type: "module" });
@@ -98,6 +102,8 @@ worker.onmessage = (ev) => {
       `${i.firmware} - FIRMWARE word sums CA 0x${(i.fw_ca >>> 0).toString(16).toUpperCase().padStart(4, "0")}` +
       ` / CB 0x${(i.fw_cb >>> 0).toString(16).toUpperCase().padStart(4, "0")}, ${i.sites} patch sites`;
     $("pv-patchbin").textContent = i.patch_bin_sha256;
+    $("pv-skybin").textContent = i.sky ? i.sky.patch_bin_sha256 : "(not in this payload)";
+    $("sky").disabled = !i.sky;
     $("pv-hook").textContent = i.fv_hook_sha256;
     $("pv-commit").textContent = i.commit ? i.commit + (i.tree_clean === false ? " (with uncommitted changes)" : "") : "(no build record)";
     $("pv-ambe2").textContent = i.ambe2 === true ? "included (US 8,359,197 - see waiver 3)" : i.ambe2 === false ? "not included" : "(no build record)";
@@ -124,7 +130,7 @@ worker.onmessage = (ev) => {
   } else if (m.type === "done") {
     finish();
     const name = (state.file.name.replace(/\.exe$/i, "") || "TH-D74") +
-      ($("rxonly").checked ? "_FRANK_RX.exe" : "_FRANK.exe");
+      (state.sky ? "_FRANK_SKY.exe" : state.rxOnly ? "_FRANK_RX.exe" : "_FRANK.exe");
     offer($("dl-exe"), m.exe, name, "application/octet-stream");
     offer($("dl-log"), m.log, name.replace(/\.exe$/i, "") + "_build-record.txt", "text/plain");
     $("done-msg").textContent =
@@ -165,6 +171,8 @@ $("go").addEventListener("click", async () => {
   $("log").textContent = "";
   gate();
 
+  state.sky = $("sky").checked;             // what THIS run builds, whatever is ticked while it runs
+  state.rxOnly = $("rxonly").checked;
   started = Date.now();
   ticker = setInterval(() => {
     $("elapsed").textContent = `${Math.round((Date.now() - started) / 1000)} s elapsed`;
@@ -179,7 +187,7 @@ $("go").addEventListener("click", async () => {
 
   log(`reading ${state.file.name} (${state.file.size.toLocaleString()} bytes) in this tab`);
   const buf = await state.file.arrayBuffer();
-  worker.postMessage({ cmd: "patch", buf, rxOnly: $("rxonly").checked, waivers }, [buf]);
+  worker.postMessage({ cmd: "patch", buf, rxOnly: state.rxOnly, sky: state.sky, waivers }, [buf]);
 });
 
 gate();

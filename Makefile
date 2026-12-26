@@ -164,8 +164,15 @@ $(B)/nxdn_dump: tests/nxdn_dump.c franken/dv_tx.h franken/dv_nxdn.h franken/dv_f
 	@mkdir -p $(B)
 	$(CC) $(CFLAGS) -Ifranken $< -lm -o $@
 
-test: $(B)/fv_host $(B)/callok_test $(B)/route_test $(B)/pick_test $(B)/txgate_test $(B)/pocsag_test $(B)/cid_test $(B)/cw_test $(B)/cwtone_test $(B)/cwfloor_test $(B)/cwtx_test $(B)/cwpub_test $(B)/cwarm_test $(B)/cwline_test $(B)/flag_test $(B)/cs_test $(B)/fav_test $(B)/wiresx_test $(B)/wxeng_test $(B)/wxarm_test $(B)/trim_test $(B)/sdline_test $(B)/sdpost_test $(B)/txframes_test $(B)/txrel_test $(B)/e5_test $(B)/nxdn_dump cross-check
+# Sky Command II Commander core, host only until FV_SKYCMD is built into the ARM patch (src/fv_sky.h,
+# design notes). tests/test_skycmd.py drives its --script mode against tools/skyrelay.py's Transporter.
+$(B)/sky_test: tests/sky_test.c src/fv_sky.h src/fv_skycfg.h
+	@mkdir -p $(B)
+	$(CC) $(CFLAGS) $< -o $@
+
+test: $(B)/fv_host $(B)/sky_test $(B)/callok_test $(B)/route_test $(B)/pick_test $(B)/txgate_test $(B)/pocsag_test $(B)/cid_test $(B)/cw_test $(B)/cwtone_test $(B)/cwfloor_test $(B)/cwtx_test $(B)/cwpub_test $(B)/cwarm_test $(B)/cwline_test $(B)/flag_test $(B)/cs_test $(B)/fav_test $(B)/wiresx_test $(B)/wxeng_test $(B)/wxarm_test $(B)/trim_test $(B)/sdline_test $(B)/sdpost_test $(B)/txframes_test $(B)/txrel_test $(B)/e5_test $(B)/nxdn_dump cross-check
 	$(B)/callok_test
+	$(B)/sky_test
 	$(B)/route_test
 	$(B)/pick_test
 	$(B)/txgate_test
@@ -223,7 +230,8 @@ arm-patch:
 # provenance record and the copy into web/payload/. Run it from a clean tree: the record names the commit.
 web-payload:
 	FVCWRX=1 dsp/hook/build.sh
-	FV_CS_CSV=none FV_NXDN_CSV=none python3 tools/armbuild.py $(FLASH) arm/patch/hooks.json build/arm/patch
+	env -u FV_SKYCMD FV_CS_CSV=none FV_NXDN_CSV=none python3 tools/armbuild.py $(FLASH) arm/patch/hooks.json build/arm/patch
+	FV_SKYCMD=1 FV_CS_CSV=none FV_NXDN_CSV=none python3 tools/armbuild.py $(FLASH) arm/patch/hooks.json build/arm/patch-sky
 	@mkdir -p build/web
 	python3 tools/webrecord.py build/web/BUILD.json
 	web/tools/sync-payload.sh

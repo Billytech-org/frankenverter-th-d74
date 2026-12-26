@@ -150,6 +150,9 @@ int fv_badge_h4(int a0, int a1, int a2, int a3)
     fv_cs_tick();                                              /* the caller's call sign for the DSP's MY: every
                                                                 * call, because the DSP holds the header for it */
     fv_wx_tick();                                              /* WIRES-X: the DSP's ring holds 0.8 s of frames */
+#ifdef FV_SKYCMD
+    { void fv_sky_tick(void); fv_sky_tick(); }                 /* Sky Command prototype (arm/skycmd/fv_sky.c)      */
+#endif
     if (++fv_once.badge_tick < FV_TICKS) return r;
     fv_once.badge_tick = 0;
     fv_log_tick();                                             /* the contact log: 100 ms is plenty, and each

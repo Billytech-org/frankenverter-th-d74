@@ -229,6 +229,21 @@ void fv_cwline_tick(void)
     tnc = KW_TNC_STATE;
     band = fv_cwl_pick_band();
     want[0] = 0;
+#ifdef FV_SKYCMD
+    /* S4 (design notes): while the Commander runs, band A's strip carries its line ("14.195.00 U") and
+     * not the CW decode, with the same redraw discipline. NO yield to the running TNC here: the Commander sends
+     * through that TNC (APRS on, b_skycmd run 18 read tnc 4 and an empty strip), so the strip's owner IS the
+     * Commander, and a stock post of the TNC element is drawn by H1 with this text. */
+    {
+        int fv_sky_line(char *out);
+        char sl[FV_CWL_CHARS + 1];
+        if (fv_sky_line(sl) > 0) {
+            band = fv_cwl_line_up(0, fv_band_class(0)) ? 0 : -1;
+            if (band >= 0) for (i = 0; i <= FV_CWL_CHARS; i++) want[i] = sl[i];
+            goto decided;
+        }
+    }
+#endif
     if (band >= 0 && fv_cw_present()) {
         if (tnc >= 4 && tnc <= 7) {                            /* the operator is running a TNC: the strip is  */
             band = -1;                                         /* theirs, and it says WHICH one. Yield.        */
@@ -238,6 +253,9 @@ void fv_cwline_tick(void)
         }                                                      /* diagnostic.                                  */
     }
 
+#ifdef FV_SKYCMD
+decided:
+#endif
     /* Nothing to show and nothing of ours on screen: the common case, and it posts nothing at all. */
     if (want[0] == 0 && !fv_cwl_up) return;
 
